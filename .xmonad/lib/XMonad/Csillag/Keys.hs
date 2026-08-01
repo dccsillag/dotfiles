@@ -24,7 +24,6 @@ import XMonad.Actions.GridSelect
 import XMonad.Actions.Navigation2D
 import XMonad.Actions.TiledWindowDragging
 import XMonad.Actions.Warp
-import XMonad.Config.Prime (ScreenId)
 import XMonad.Csillag.Consts
 import XMonad.Csillag.Externals
 import XMonad.Csillag.Scratchpads
