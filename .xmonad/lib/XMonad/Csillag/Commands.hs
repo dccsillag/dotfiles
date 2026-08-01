@@ -17,6 +17,7 @@ import XMonad.Layout.Maximize (maximizeRestore)
 import qualified XMonad.StackSet as W
 import XMonad.Util.NamedScratchpad (namedScratchpadAction)
 import XMonad.Layout.LayoutCombinators (JumpToLayout (..))
+import XMonad.Csillag.Keys ( atopNextWorkspace )
 
 commandHandler :: [String] -> X ()
 -- Core
@@ -66,12 +67,12 @@ commandHandler ["get-workspace-list", output_file] = do
     circshift [] = []
     circshift (x : xs) = xs ++ [x]
 commandHandler ["rename-workspace", new_name] = renameWorkspaceByName new_name
-commandHandler ["delete-workspace-if-empty"] = removeEmptyWorkspaceAfter (windows \ws -> flip W.view ws $ W.tag $ head $ filter ((/= "NSP") . W.tag) $ W.hidden ws)
+commandHandler ["delete-workspace-if-empty"] = removeEmptyWorkspaceAfter $ atopNextWorkspace $ \w -> W.view $ W.tag w
 commandHandler ["go-to-workspace", workspace_name] = windows $ W.view workspace_name
 commandHandler ["send-to-workspace", workspace_name] = windows $ W.shift workspace_name
 commandHandler ["send-copy-to-workspace", workspace_name] = windows $ copy workspace_name
 commandHandler ["create-workspace", name] = addHiddenWorkspace name
-commandHandler ["switch-workspace"] = windows \ws -> flip W.view ws $ W.tag $ head $ filter ((/= "NSP") . W.tag) $ W.hidden ws
+commandHandler ["switch-workspace"] = atopNextWorkspace $ \w -> W.view $ W.tag w
 -- Layouts
 commandHandler ["cycle-layouts"] = sendMessage NextLayout
 commandHandler ["set-layout", new_layout] = sendMessage $ JumpToLayout new_layout

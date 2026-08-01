@@ -5,6 +5,7 @@
 module XMonad.Csillag.Keys
   ( myKeys,
     myMouse,
+    atopNextWorkspace,
   )
 where
 
@@ -97,13 +98,13 @@ myKeys =
       ("M-S-s M-S-o M-S-l", addName "Set screen orientation to 'right'" $ spawn $ setScreenOrientation "right" 0),
       -- Workspaces
       ("M-w M-r", addName "Rename workspace" $ rofi "Rename to" Nothing "new workspace name" [] ?+ renameWorkspaceByName),
-      ("M-w M-d", addName "Delete workspace" $ removeEmptyWorkspaceAfter (windows \ws -> flip W.view ws $ W.tag $ head $ filter ((/= "NSP") . W.tag) $ W.hidden ws)),
+      ("M-w M-d", addName "Delete workspace" $ removeEmptyWorkspaceAfter $ atopNextWorkspace (\w -> W.view $ W.tag w)),
       ("M-w M-g", addName "Go to workspace" $ promptWorkspaces "Go to" Nothing ?+ (\x -> addHiddenWorkspace x >> windows (W.view x))),
       ("M-w M-s", addName "Send to workspace" $ promptWorkspaces "Send to" Nothing ?+ (\x -> addHiddenWorkspace x >> windows (W.shift x))),
       ("M-w M-C-g", addName "Send&Go to workspace" $ promptWorkspaces "Send&Go to" Nothing ?+ (\x -> addHiddenWorkspace x >> windows (W.shift x) >> windows (W.view x))),
       ("M-w M-S-c", addName "Send copy to workspace" $ promptWorkspaces "Send copy to" Nothing ?+ (\x -> addHiddenWorkspace x >> windows (copy x))),
       ("M-w M-c", addName "Send&Go copy to workspace" $ promptWorkspaces "Send&Go copy to" Nothing ?+ (\x -> addHiddenWorkspace x >> windows (copy x) >> windows (W.view x))),
-      ("M-6", addName "Switch with last workspace" $ windows \ws -> flip W.view ws $ W.tag $ head $ filter ((/= "NSP") . W.tag) $ W.hidden ws),
+      ("M-6", addName "Switch with last workspace" $ atopNextWorkspace (\w -> W.view $ W.tag w)),
       -- Layouts & Layout Messages
       ("M-;", addName "Cycle to next layout" $ sendMessage NextLayout),
       ("M-S-;", addName "Toggle true fullscreen" $ withFocused toggleFullFloat),
@@ -269,3 +270,8 @@ rofiArgs prompt placeholder args options = do
 
 rofi :: MonadIO m => String -> Maybe String -> String -> [String] -> m (Maybe String)
 rofi prompt maybe_message placeholder options = rofiArgs prompt placeholder (maybe [] (\msg -> ["-mesg", msg]) maybe_message) options
+
+atopNextWorkspace :: (W.Workspace String (Layout Window) Window -> WindowSet -> WindowSet) -> X ()
+atopNextWorkspace f = windows \ws -> case filter ((/= "NSP") . W.tag) $ W.hidden ws of
+  w:_ -> f w ws
+  [] -> ws
