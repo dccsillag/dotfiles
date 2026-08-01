@@ -141,7 +141,7 @@ myKeys =
       ("M-q M-S-q", addName "Quit XMonad" $ io exitSuccess),
       ("M-q M-S-s", addName "Suspend" $ spawn "systemctl suspend"),
       ("M-q M-S-h", addName "Hibernate" $ spawn "systemctl hibernate"),
-      ("M-q M-B", addName "Blank the screen" $ spawn "sleep 0.5; xset dpms force off"),
+      ("M-q M-S-b", addName "Blank the screen" $ spawn "sleep 0.5; xset dpms force off"),
       ("M-q M-l", addName "Lock" $ spawn "dm-tool lock"),
       ("M-q M-d M-[", addName "Enable 'do not disturb'" $ spawn "dunstctl set-paused true"),
       ("M-q M-d M-]", addName "Disable 'do not disturb'" $ spawn "dunstctl set-paused false"),
