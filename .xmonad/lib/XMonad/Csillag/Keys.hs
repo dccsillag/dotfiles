@@ -57,15 +57,10 @@ myKeys =
       ("M-j", addName "Focus window below" $ windowGo D False),
       ("M-k", addName "Focus window above" $ windowGo U False),
       ("M-l", addName "Focus window to the right" $ windowGo R False),
-      ("M-S-h", addName "Move window to the left" $ windowSwap L False),
-      ("M-S-j", addName "Move window down" $ windowSwap D False),
-      ("M-S-k", addName "Move window up" $ windowSwap U False),
-      ("M-S-l", addName "Move window to the right" $ windowSwap R False),
-      -- Stack Keys
-      ("M-S-<Tab>", addName "Focus up on the stack" $ windows W.focusUp),
-      ("M-<Tab>", addName "Focus down on the stack" $ windows W.focusDown),
-      ("M-C-S-<Tab>", addName "Swap window up on the stack" $ windows W.swapUp),
-      ("M-C-<Tab>", addName "Swap window down on the stack" $ windows W.swapDown),
+      ("M-S-h", addName "Move window to the left" $ windowSwap L False),  -- FIXME
+      ("M-S-j", addName "Move window down" $ windowSwap D False),         -- FIXME
+      ("M-S-k", addName "Move window up" $ windowSwap U False),           -- FIXME
+      ("M-S-l", addName "Move window to the right" $ windowSwap R False), -- FIXME
       -- Spawn Stuff
       ("M-n M-n", addName "Open shell prompt" $ spawn "rofi -show drun -matching fuzzy -show-icons -markup"),
       ("M-n M-t", addName "Spawn a terminal" $ spawn termSpawn),
@@ -76,7 +71,7 @@ myKeys =
       ("M-n M-S-b", addName "Spawn a private browser" $ spawn browserSpawnPrivate),
       ("M-n M-c", addName "Spawn a camera view" $ spawn camviewSpawn),
       ("M-n M-w", addName "Spawn a notebook" $ spawn "rnote"),
-      ("M-n M-r", addName "Spawn a calculator" $ spawn calculatorSpawn),
+      ("M-n M-r", addName "Spawn a calculator" $ spawn calculatorSpawn),    -- TODO make floating
       -- Floating Windows
       ("M-f M-t", addName "Tile floating window" $ withFocused $ windows . W.sink),
       ("M-f M-s", addName "Float window as a scratchpad" $ withFocused $ windows . flip W.float (W.RationalRect 0.05 0.05 0.9 0.9)),
@@ -84,7 +79,7 @@ myKeys =
       ("M-x M-x", addName "Close window" kill1),
       ("M-x M-d", addName "Close program" kill),
       ("M-x M-c", addName "Close copy" killCopy),
-      -- Screens (Xinerama)
+      -- Screens (Xinerama)                                                 -- TODO renew
       ("M-S-s M-S-a", addName "Focus on 1st screen" $ goToScreen 0),
       ("M-S-s M-S-q", addName "Focus on 2nd screen" $ goToScreen 1),
       ("M-S-s M-a", addName "Send window to 1st screen" $ sendToScreen 0),
@@ -107,8 +102,6 @@ myKeys =
       -- Layouts & Layout Messages
       ("M-;", addName "Cycle to next layout" $ sendMessage NextLayout),
       ("M-S-;", addName "Toggle true fullscreen" $ withFocused toggleFullFloat),
-      -- ("M-[", addName "Shrink master area" $ sendMessage Shrink),
-      -- ("M-]", addName "Expand master area" $ sendMessage Expand),
       ("M-<Return>", addName "Toggle magnifier" $ withFocused $ sendMessage . maximizeRestore),
       ("M-t", addName "Pick or place a window" $ withFocused $ sendMessage . pickOrPlace),
       ("M-c", addName "Collapse or decollapse a window" $ withFocused $ sendMessage . toggleCollapsed),
@@ -134,9 +127,9 @@ myKeys =
       ("M-y M-f", addName "Yank the current window" $ spawn scrotThiswindow),
       ("M-y M-r", addName "Yank a region of the screen" $ spawn scrotRegion),
       -- Background
-      ("M-b M-r", addName "Set a random background" $ spawn "background-setter set"),
-      ("M-b M-a", addName "Automatically set a random background every 1h" $ spawn "background-setter auto"),
-      ("M-b M-b", addName "Automatically set a random background every 1h" $ spawn "background-setter choose"),
+      ("M-b M-r", addName "Set a random background" $ spawn "background-setter set"),                           -- TODO remove
+      ("M-b M-a", addName "Automatically set a random background every 1h" $ spawn "background-setter auto"),   -- TODO remove
+      ("M-b M-b", addName "Change background" $ spawn "background-setter choose"),                              -- TODO remove
       -- System
       ("M-q M-S-q", addName "Quit XMonad" $ io exitSuccess),
       ("M-q M-S-s", addName "Suspend" $ spawn "systemctl suspend"),
