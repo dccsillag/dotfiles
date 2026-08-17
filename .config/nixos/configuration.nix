@@ -673,6 +673,7 @@ in
 
     # Desktop
     udiskie
+    dragon-drop
     pulseaudio
     networkmanagerapplet
     unstable.picom
@@ -737,7 +738,7 @@ in
 
     # Password manager
     pass
-    rbw
+    unstable.rbw
     pinentry-gnome3
     pinentry-tty
 
