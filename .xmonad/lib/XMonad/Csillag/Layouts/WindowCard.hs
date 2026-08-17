@@ -153,8 +153,8 @@ handleEvent c@WindowCardConfig {buttonSize, buttonSpacing, barButtons, dragStart
     Just w' <- M.lookup w windowmap =
       redrawWindow c (Just w == current_window) Nothing w'
   | ExposeEvent {ev_window = w} <- event,
-    Just w' <- M.lookup w windowmap =
-      redrawWindow c (Just w == current_window) Nothing w'
+    Just w' <- M.lookupR (DecorationWindow w) windowmap =
+      redrawWindow c (Just w' == current_window) Nothing (DecorationWindow w)
   | ButtonEvent {ev_window = w', ev_event_type = et, ev_x = ex, ev_y = ey} <- event,
     et == buttonPress,
     Just w <- M.lookupR (DecorationWindow w') windowmap =
