@@ -34,10 +34,12 @@ instance LayoutClass TreeLayout Window where
 
     doLayout (TreeLayout tree old_focused picked) master_rect stack = do
         let tree' = update_tree tree $ W.integrate stack
-        return (show_tree master_rect tree', Just $ TreeLayout tree' (Just $ W.focus stack) picked)
+        let is_all_collapsed = maybe False isCollapsed tree'
+        let master_rect' = if not is_all_collapsed then master_rect else snd $ splitRect 0.925 master_rect
+        return (show_tree master_rect' tree', Just $ TreeLayout tree' (Just $ W.focus stack) picked)
         where
             show_tree :: Rectangle -> Maybe (Tree Window) -> [(Window, Rectangle)]
-            show_tree rect@(Rectangle x y w h) (Just (Split l r))
+            show_tree rect (Just (Split l r))
                 = show_tree rect_l (Just l) ++ show_tree rect_r (Just r)
                 where
                     ratio = case (isCollapsed l, isCollapsed r) of
@@ -46,25 +48,29 @@ instance LayoutClass TreeLayout Window where
                         (True, False) -> 0.075
                         (True, True) -> 0.5 -- reachable, but `rect` will already be collapsed
 
-                    (rect_l, rect_r)
-                        = if fromIntegral w > 1.5 * fromIntegral h
-                            then ( Rectangle x y hw h
-                                 , Rectangle (x + fromIntegral hw) y (w - hw) h
-                                 )
-                            else ( Rectangle x y w hh
-                                 , Rectangle x (y + fromIntegral hh) w (h - hh)
-                                 )
-                    hw = ceiling $ fromIntegral w * ratio
-                    hh = ceiling $ fromIntegral h * ratio
-
-                    isCollapsed :: Tree a -> Bool
-                    isCollapsed (Leaf Collapsed _) = True
-                    isCollapsed (Leaf Expanded _) = False
-                    isCollapsed (Split l r) = isCollapsed l && isCollapsed r
+                    (rect_l, rect_r) = splitRect ratio rect
             show_tree rect@(Rectangle x y w h) (Just (Leaf _ window))
               | Just window == picked = [(window, Rectangle (x-8) (y-8) (w+16) (h+16))]
               | otherwise = [(window, rect)]
             show_tree rect Nothing = []
+
+            isCollapsed :: Tree a -> Bool
+            isCollapsed (Leaf Collapsed _) = True
+            isCollapsed (Leaf Expanded _) = False
+            isCollapsed (Split l r) = isCollapsed l && isCollapsed r
+
+            splitRect :: Double -> Rectangle -> (Rectangle, Rectangle)
+            splitRect ratio rect@(Rectangle x y w h)
+                = if fromIntegral w > 1.5 * fromIntegral h
+                    then ( Rectangle x y hw h
+                         , Rectangle (x + fromIntegral hw) y (w - hw) h
+                         )
+                    else ( Rectangle x y w hh
+                         , Rectangle x (y + fromIntegral hh) w (h - hh)
+                         )
+                where
+                    hw = ceiling $ fromIntegral w * ratio
+                    hh = ceiling $ fromIntegral h * ratio
 
             update_tree :: Maybe (Tree Window) -> [Window] -> Maybe (Tree Window)
             update_tree tree stack_windows
