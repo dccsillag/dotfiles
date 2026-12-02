@@ -70,6 +70,9 @@ if scrolled then
 else
     vim.cmd("normal! Gzb")
 end
+
+vim.cmd("redraw!")
+vim.api.nvim_ui_send("\027P@kitty-overlay-ready|\027\\")
 EOF
 
 " Exit after yanking
