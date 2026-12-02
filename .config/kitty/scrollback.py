@@ -31,9 +31,7 @@ def handle_result(args, answer, target_window_id, boss):
         "-n",
         "-",
         "-c",
-        "source " + os.path.expanduser(
-            "~/.config/nvim/ftplugin/scrollback.vim"
-        ),
+        "source " + os.path.expanduser("~/.config/kitty/scrollback.vim"),
     ]
 
     tab.new_special_window(
