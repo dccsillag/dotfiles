@@ -154,22 +154,13 @@ HISTFILE=~/.local/misc/zsh/history
 HIST_STAMPS="mm/dd/yyyy"
 
 # Reset xterm style after SSH
-function ssh() {
-    export SSHALIAS=1
-    /usr/bin/env ssh "$@"
-    export SSHALIAS=0
-    exitcode=$?
-    bgset %0
-    return $exitcode
-}
-function mosh() {
-    export SSHALIAS=1
-    /usr/bin/env mosh "$@"
-    export SSHALIAS=0
-    exitcode=$?
-    bgset %0
-    return $exitcode
-}
+if [ -z "$SSH_CONNECTION" ]; then
+    autoload -Uz add-zsh-hook
+    reset_background_color() {
+        bgset %0
+    }
+    add-zsh-hook precmd reset_background_color
+fi
 
 # fg, bg
 function fgbg() {
