@@ -54,6 +54,11 @@ vim.diagnostic.config
     signs: false
     update_in_insert: true
 
+-- Treesitter config
+vim.api.nvim_create_autocmd {"FileType", "BufReadPost"}
+    -- callback: (ev) -> pcall(vim.treesitter.start, ev.buf)
+    callback: (ev) -> vim.schedule(-> pcall(vim.treesitter.start, ev.buf))
+
 
 
 -- Lots of Vim options

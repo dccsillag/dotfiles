@@ -45,34 +45,35 @@ nnoremap <buffer> <esc> <cmd>q!<cr>
 " Restore Kitty's viewport
 lua << EOF
 local scrolled, x, y, rows, cols =
-    vim.env.KITTY_PIPE_DATA:match(
+    (vim.env.KITTY_PIPE_DATA or ""):match(
         "(%d+):(%d+),(%d+):(%d+),(%d+)"
     )
 
-if scrolled then
-    local top = math.max(
-        1, vim.fn.line("$") - tonumber(rows)
-           - tonumber(scrolled) + 1
-    )
+vim.defer_fn(function()
+    if scrolled then
+        local top = math.max(
+            1, vim.fn.line("$") - tonumber(rows)
+               - tonumber(scrolled) + 1
+        )
 
-    local cursor = math.min(
-        vim.fn.line("$"), top + tonumber(y) - 1
-    )
+        local cursor = math.min(
+            vim.fn.line("$"), top + tonumber(y) - 1
+        )
 
-    vim.fn.winrestview({
-        topline = top,
-        lnum = cursor,
-        col = 0,
-        leftcol = 0,
-    })
+        vim.api.nvim_win_set_cursor(0, {cursor, 0})
+        vim.cmd("normal! " .. x .. "|")
 
-    vim.cmd("normal! " .. x .. "|")
-else
-    vim.cmd("normal! Gzb")
-end
+        local view = vim.fn.winsaveview()
+        view.topline = top
+        view.leftcol = 0
+        vim.fn.winrestview(view)
+    else
+        vim.cmd("normal! Gzb")
+    end
 
-vim.cmd("redraw!")
-vim.api.nvim_ui_send("\027P@kitty-overlay-ready|\027\\")
+    vim.cmd("redraw!")
+    vim.api.nvim_ui_send("\027P@kitty-overlay-ready|\027\\")
+end, 30)
 EOF
 
 " Exit after yanking

@@ -21,8 +21,9 @@ def handle_result(args, answer, target_window_id, boss):
         return
 
     env, data = boss.process_stdin_source(
-        window, "@ansi"
+        window, "@ansi_wrap"
     )
+    data = data.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
 
     cmd = [
         "nvim",
