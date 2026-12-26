@@ -1,21 +1,89 @@
 {-# LANGUAGE ForeignFunctionInterface #-}
 
--- Minimal X Shape bindings; the X11 package already links libXext.
+-- Rounded outer edges for WindowCard's rail/client pairs.
 module XMonad.Csillag.Layouts.WindowCardShape
-  ( markCardShape,
-    restoreMissingClientShape,
-    clearCardShape,
+  ( CardShape (..),
+    ShapeState,
+    emptyShapeState,
+    syncCardShapes,
+    handleShapeTimer,
+    clearCardShapes,
   )
 where
 
-import Control.Monad (forM_, when)
-import Foreign.C.Types (CInt (..), CUInt (..), CShort)
+import Control.Monad (forM, forM_, unless, when)
+import qualified Data.Map.Strict as Map
+import Data.Maybe (catMaybes)
+import qualified Data.Set as Set
+import Foreign.C.Types (CInt (..), CShort, CUInt (..))
 import Foreign.Marshal.Alloc (alloca)
 import Foreign.Marshal.Array (withArrayLen)
 import Foreign.Ptr (Ptr)
 import Foreign.Storable (peek)
 import XMonad
+import XMonad.Util.Timer (TimerId, handleTimer, startTimer)
 
+-- Keep the rail XID with the cached geometry: it also identifies the owner
+-- of the client's mask when windows move between layouts or screens.
+data CardShape = CardShape Window (Dimension, Dimension)
+  deriving (Eq, Read, Show)
+
+data ShapeState = ShapeState
+  { appliedShapes :: Map.Map Window CardShape,
+    pendingShapeCheck :: Maybe (TimerId, Set.Set Window)
+  }
+  deriving (Read, Show)
+
+emptyShapeState :: ShapeState
+emptyShapeState = ShapeState Map.empty Nothing
+
+syncCardShapes :: Int -> Dimension -> [(Window, CardShape)] -> ShapeState -> X ShapeState
+syncCardShapes radius railWidth targets (ShapeState old pendingCheck) = do
+  border <- asks (borderWidth . config)
+  if radius <= 0 || border /= 0
+    then return emptyShapeState
+    else withShapeMarker $ \d marker -> do
+      updates <- forM targets $ \(client, target@(CardShape rail (width, height))) -> do
+        let previous = Map.lookup client old
+        applied <- if previous == Just target
+          then return True
+          else io $ markCardShape d marker radius rail client railWidth width height
+        unless applied $ when (previous /= Nothing) $ io $ clearCardShape d marker rail client
+        return $ if applied then Just (client, target) else Nothing
+      let active = Map.fromList (catMaybes updates)
+          changed = Map.keysSet $ Map.filterWithKey (\w target -> Map.lookup w old /= Just target) active
+          queued = changed `Set.union` (Map.keysSet active `Set.intersection` maybe Set.empty snd pendingCheck)
+      -- XMonad configures clients after redoLayout returns. Check once after
+      -- they have had time to process the resize, batching checks in one timer.
+      nextCheck <- if Set.null queued
+        then return Nothing
+        else do
+          timer <- maybe (startTimer (1 / 10)) (return . fst) pendingCheck
+          return $ Just (timer, queued)
+      return $ ShapeState active nextCheck
+
+handleShapeTimer :: Int -> Dimension -> ShapeState -> Event -> X (Maybe ShapeState)
+handleShapeTimer radius railWidth shapeState event = case pendingShapeCheck shapeState of
+  Nothing -> return Nothing
+  Just (timer, queued) -> handleTimer timer event $ do
+    withShapeMarker $ \d marker ->
+      forM_ (Map.toList $ Map.restrictKeys (appliedShapes shapeState) queued) $ \(client, CardShape rail (width, height)) ->
+        withWindowAttributes d client $ \wa -> do
+          let sizeMatches = (wa_width wa, wa_height wa) == (fromIntegral width, fromIntegral height)
+          when (sizeMatches && wa_map_state wa == waIsViewable && wa_border_width wa == 0) $
+            io $ restoreMissingClientShape d marker radius rail client railWidth width height
+    return $ Just shapeState {pendingShapeCheck = Nothing}
+
+clearCardShapes :: ShapeState -> [Window] -> X ()
+clearCardShapes shapeState clients = do
+  let shapes = Map.restrictKeys (appliedShapes shapeState) (Set.fromList clients)
+  unless (Map.null shapes) $ withShapeMarker $ \d marker ->
+    forM_ (Map.toList shapes) $ \(client, CardShape rail _) -> io $ clearCardShape d marker rail client
+
+withShapeMarker :: (Display -> Atom -> X a) -> X a
+withShapeMarker action = withDisplay $ \d -> getAtom "_XMONAD_WINDOWCARD" >>= action d
+
+-- Minimal X Shape bindings; the X11 package already links libXext.
 foreign import ccall unsafe "XShapeQueryExtents"
   queryShape :: Display -> Window -> Ptr CInt -> Ptr CInt -> Ptr CInt -> Ptr CUInt -> Ptr CUInt -> Ptr CInt -> Ptr CInt -> Ptr CInt -> Ptr CUInt -> Ptr CUInt -> IO CInt
 
