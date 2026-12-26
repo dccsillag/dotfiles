@@ -3,6 +3,6 @@
   "version": "0.1.1",
   "private": true,
   "dependencies": {
-    "@earendil-works/pi-coding-agent": "1.10.0"
+    "@earendil-works/pi-coding-agent": "1.12.0"
   }
 }
