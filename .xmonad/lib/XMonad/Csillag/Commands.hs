@@ -12,7 +12,7 @@ import XMonad
 import XMonad.Actions.CopyWindow (copy, kill1)
 import XMonad.Actions.DynamicWorkspaces (addHiddenWorkspace, removeEmptyWorkspaceAfter, renameWorkspaceByName)
 import XMonad.Actions.Navigation2D (Direction2D (..), screenSwap, windowGo, windowSwap)
-import XMonad.Csillag.Scratchpads (myScratchpads)
+import XMonad.Csillag.Scratchpads (myScratchpads, scratchpadRect)
 import XMonad.Layout.Maximize (maximizeRestore)
 import qualified XMonad.StackSet as W
 import XMonad.Util.NamedScratchpad (namedScratchpadAction)
@@ -41,7 +41,7 @@ commandHandler ["swap-prev"] = windows W.swapUp
 commandHandler ["swap-next"] = windows W.swapDown
 -- Floating windows
 commandHandler ["tile-focused"] = withFocused $ windows . W.sink
-commandHandler ["float-focused-as-scratchpad"] = withFocused $ windows . flip W.float (W.RationalRect 0.05 0.05 0.9 0.9)
+commandHandler ["float-focused-as-scratchpad"] = withFocused $ windows . flip W.float scratchpadRect
 -- Close windows
 commandHandler ["close-window"] = kill1
 commandHandler ["close-program"] = kill

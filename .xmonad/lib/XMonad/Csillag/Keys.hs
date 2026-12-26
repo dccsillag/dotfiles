@@ -76,7 +76,7 @@ myKeys =
       ("M-n M-r", addName "Spawn a calculator" $ spawn calculatorSpawn),    -- TODO make floating
       -- Floating Windows
       ("M-f M-t", addName "Tile floating window" $ withFocused $ windows . W.sink),
-      ("M-f M-s", addName "Float window as a scratchpad" $ withFocused $ windows . flip W.float (W.RationalRect 0.05 0.05 0.9 0.9)),
+      ("M-f M-s", addName "Float window as a scratchpad" $ withFocused $ windows . flip W.float scratchpadRect),
       -- Close Windows
       ("M-x M-x", addName "Close window" kill1),
       ("M-x M-d", addName "Close program" kill),

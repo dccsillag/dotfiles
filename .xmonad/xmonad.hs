@@ -27,7 +27,7 @@ import XMonad.Csillag.Commands
 import XMonad.Csillag.Consts
 import XMonad.Csillag.Externals
 import XMonad.Csillag.Keys
-import XMonad.Csillag.Layouts.FloatingWindowCard (withFloatingWindowCards)
+import XMonad.Csillag.Layouts.FloatingWindowCard (placeFloatingCard, withFloatingWindowCards)
 import XMonad.Csillag.Layouts.TreeLayout
 import XMonad.Csillag.Layouts.WindowCard
 import XMonad.Csillag.Scratchpads
@@ -92,7 +92,7 @@ myXMonadConfig = do
             addDescrKeys' ((mod1Mask, xK_F1), \x -> writeFile "/tmp/xmonad-help.txt" (unlines $ showKm x) >> spawn (termRun "less /tmp/xmonad-help.txt")) myKeys $
               rescreenHook rescreenConfig $
                 docks $
-                  withFloatingWindowCards floatingWindowCardConfig $ def
+                  withFloatingWindowCards floatingWindowCardConfig showFloatingButton $ def
                     { terminal = termSpawn,
                       modMask = mod4Mask, -- Super key
                       focusFollowsMouse = False,
@@ -130,7 +130,26 @@ normalLayout = {- desktopBackground (Just "/home/daniel/static/backgrounds/lands
 
 floatingWindowCardConfig :: WindowCardConfig ButtonActions
 floatingWindowCardConfig = windowCardConfig
-    { barButtons = filter ((== CloseWindow) . button_onPress) (barButtons windowCardConfig) }
+    { barButtons = buttons CloseWindow ++ [tileButton]
+                    ++ [b {button_onPress = ExpandFloatingWindow} | b <- buttons MaximizeWindow] }
+  where
+    buttons action = filter ((== action) . button_onPress) (barButtons windowCardConfig)
+    tileButton = BarButton
+        { button_color = "#dfc100"
+        , button_hoverColor = "#ffe119"
+        , button_icon = map (map (==1))
+            [ [0,0,0,0,0]
+            , [1,1,1,1,1]
+            , [0,1,1,1,0]
+            , [0,0,1,0,0]
+            , [0,0,0,0,0]
+            ]
+        , button_onPress = ReturnToTree
+        }
+
+showFloatingButton :: ButtonActions -> Query Bool
+showFloatingButton ReturnToTree = not <$> isConfiguredScratchpad
+showFloatingButton _ = pure True
 
 windowCardConfig :: WindowCardConfig ButtonActions
 windowCardConfig =
@@ -189,6 +208,8 @@ fullLayout = noBorders Full
 data ButtonActions = CloseWindow
                    | MaximizeWindow
                    | CollapseWindow
+                   | ExpandFloatingWindow
+                   | ReturnToTree
                    | PickWindow
                    | PlaceWindow
                    deriving (Eq, Show, Read)
@@ -196,6 +217,9 @@ instance ButtonAction ButtonActions where
     runAction CloseWindow w = killWindow w
     runAction MaximizeWindow w = focus w >> sendMessage (maximizeRestore w)
     runAction CollapseWindow w = focus w >> sendMessage (toggleCollapsed w)
+    runAction ExpandFloatingWindow w = placeFloatingCard (barSize floatingWindowCardConfig) scratchpadRect w
+    runAction ReturnToTree w = whenX (runQuery (showFloatingButton ReturnToTree) w) $
+        windows (W.sink w . W.focusWindow w)
     runAction PickWindow w = sendMessage $ pickOrPlace w
     runAction PlaceWindow w = do
         -- first, let's get the window under the cursor (if there is any)
