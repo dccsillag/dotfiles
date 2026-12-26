@@ -171,7 +171,7 @@ disposeCards shapes cards = do
   deleteWindows $ map (xwin . snd) cards
 
 handleEvent :: (ButtonAction a) => WindowCardConfig a -> Bimap Window DecorationWindow -> Maybe Window -> Event -> X ()
-handleEvent c@WindowCardConfig {buttonSize, buttonSpacing, barButtons, dragStartAction, dragEndAction} windowmap current_window event
+handleEvent c@WindowCardConfig {barButtons, dragStartAction, dragEndAction} windowmap current_window event
   | PropertyEvent {ev_window = w} <- event,
     Just w' <- M.lookup w windowmap =
       redrawWindow c (Just w == current_window) Nothing w'
@@ -182,10 +182,10 @@ handleEvent c@WindowCardConfig {buttonSize, buttonSpacing, barButtons, dragStart
     et == buttonPress,
     Just w <- M.lookupR (DecorationWindow w') windowmap =
       considerClick 0 barButtons ex ey w
-  | MotionEvent {ev_window = w', ev_event_type = et, ev_y} <- event,
+  | MotionEvent {ev_window = w', ev_event_type = et, ev_x, ev_y} <- event,
     et == motionNotify,
     Just w <- M.lookupR (DecorationWindow w') windowmap =
-      redrawWindow c (Just w == current_window) (Just ev_y) (DecorationWindow w')
+      redrawWindow c (Just w == current_window) (Just (ev_x, ev_y)) (DecorationWindow w')
   | CrossingEvent {ev_window = w', ev_event_type = et} <- event,
     et == leaveNotify,
     Just w <- M.lookupR (DecorationWindow w') windowmap =
@@ -194,7 +194,7 @@ handleEvent c@WindowCardConfig {buttonSize, buttonSpacing, barButtons, dragStart
   where
     considerClick :: (ButtonAction a) => Int -> [BarButton a] -> CInt -> CInt -> Window -> X ()
     considerClick i ((BarButton _ _ _ action) : buttons) x y w
-      | (i + 1) * fi buttonSpacing + i * fi buttonSize <= fi y && fi y <= (i + 2) * fi buttonSpacing + (i + 1) * fi buttonSize = runAction action w
+      | buttonHit c i (x, y) = runAction action w
       | otherwise = considerClick (succ i) buttons x y w
     considerClick _ [] x y w = do
       -- pressed on the bar, not on a button
@@ -210,8 +210,8 @@ handleEvent c@WindowCardConfig {buttonSize, buttonSpacing, barButtons, dragStart
           focus w
         runAction dragEndAction w
 
-redrawWindow :: WindowCardConfig a -> Bool -> Maybe CInt -> DecorationWindow -> X ()
-redrawWindow WindowCardConfig {barSize, buttonSize, buttonSizeIncrease, buttonSpacing, barButtons, barColor, iconColor, inactiveButtonColor} is_current maybe_y (DecorationWindow w) = do
+redrawWindow :: WindowCardConfig a -> Bool -> Maybe (CInt, CInt) -> DecorationWindow -> X ()
+redrawWindow c@WindowCardConfig {buttonSize, buttonSizeIncrease, barButtons, barColor, iconColor, inactiveButtonColor} is_current pointer (DecorationWindow w) = do
   d <- asks display
   gc <- io $ createGC d w
   io $ setGraphicsExposures d gc False
@@ -224,12 +224,10 @@ redrawWindow WindowCardConfig {barSize, buttonSize, buttonSizeIncrease, buttonSp
     color' <- stringToPixel d color
     hoverColor' <- stringToPixel d hoverColor
 
-    let x = fi $ (barSize - buttonSize) `div` 2
-    let y = fi $ buttonSpacing * (i + 1) + fi buttonSize * i + 1
-
-    let is_focused = case maybe_y of
-          Just y' | fi y <= y' && y' <= fi y + fi buttonSize -> True
-          _ -> False
+    let (left, top) = buttonPosition c i
+        x = fi left
+        y = fi top
+        is_focused = maybe False (buttonHit c i) pointer
 
     io $ setForeground d gc colorBar
     io $ fillRectangle d w gc (x - fi buttonSizeIncrease) (y - fi buttonSizeIncrease) (fi buttonSize + 2 * fi buttonSizeIncrease) (fi buttonSize + 2 * fi buttonSizeIncrease)
@@ -250,6 +248,21 @@ redrawWindow WindowCardConfig {barSize, buttonSize, buttonSizeIncrease, buttonSp
       io $ drawPoints d w gc (iconToPoints x' y' icon) coordModeOrigin
 
   io $ freeGC d gc
+
+buttonPosition :: WindowCardConfig a -> Int -> (Int, Int)
+buttonPosition WindowCardConfig {barSize, buttonSize, buttonSpacing} i =
+  ((barSize - buttonSize) `div` 2, buttonSpacing * (i + 1) + buttonSize * i + 1)
+
+buttonHit :: WindowCardConfig a -> Int -> (CInt, CInt) -> Bool
+buttonHit c@WindowCardConfig {buttonSize, buttonSpacing} i (x, y) =
+  buttonSize > 0 && dx * dx + dy * dy <= diameter * diameter
+  where
+    (left, top) = buttonPosition c i
+    -- Four pixels of tolerance, limited so neighboring targets don't overlap.
+    padding = min 4 (max 0 buttonSpacing `div` 2)
+    diameter = buttonSize + 2 * padding
+    dx = 2 * (fi x - left) + 1 - buttonSize
+    dy = 2 * (fi y - top) + 1 - buttonSize
 
 shouldDecorate :: WindowCardConfig a -> Rectangle -> Bool
 shouldDecorate WindowCardConfig {barSize} (Rectangle _ _ w h) = barSize > 0 && w > fi barSize && h > 0
