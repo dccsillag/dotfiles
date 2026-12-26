@@ -114,27 +114,40 @@ mouseMoveFloatingCard client = do
     Just rail -> withDisplay $ \d -> withWindowAttributes d client $ \clientAttrs ->
       withWindowAttributes d (xwin rail) $ \railAttrs -> do
         root <- asks theRoot
-        (_, _, _, pointerX, pointerY, _, _, _) <- io $ queryPointer d root
+        event <- asks currentEvent
+        (pointerX, pointerY) <- case event of
+          Just ButtonEvent {ev_event_type = t, ev_x_root = x, ev_y_root = y} | t == buttonPress -> pure (x, y)
+          _ -> do
+            (_, _, _, x, y, _, _, _) <- io $ queryPointer d root
+            pure (x, y)
         let startX = fi (wa_x clientAttrs)
             startY = fi (wa_y clientAttrs)
             offsetX = fi (wa_x railAttrs - wa_x clientAttrs)
             offsetY = fi (wa_y railAttrs - wa_y clientAttrs)
-        lastX <- io $ newIORef startX
-        mouseDrag
-          (\x y -> whenX stillVisible $ do
-            FloatingCards currentRails _ _ <- XS.get
-            let clientX = startX + x - fi pointerX
-                clientY = startY + y - fi pointerY
-                moveClient = moveWindow d client clientX clientY
-                moveRail = whenJust (Bimap.lookup client currentRails) $ \currentRail ->
-                  moveWindow d (xwin currentRail) (clientX + offsetX) (clientY + offsetY)
-            io $ do
-              previousX <- readIORef lastX
-              -- Move the leading half first so neither move covers the old rail.
-              if clientX < previousX then moveRail >> moveClient else moveClient >> moveRail
-              writeIORef lastX clientX
-              flush d)
-          (whenX stillVisible $ float client)
+        lastPosition <- io $ newIORef (startX, startY)
+        let movePair x y = do
+              FloatingCards currentRails _ _ <- XS.get
+              let clientX = startX + x - fi pointerX
+                  clientY = startY + y - fi pointerY
+                  moveClient = moveWindow d client clientX clientY
+                  moveRail = whenJust (Bimap.lookup client currentRails) $ \currentRail ->
+                    moveWindow d (xwin currentRail) (clientX + offsetX) (clientY + offsetY)
+              io $ do
+                previous@(previousX, _) <- readIORef lastPosition
+                when ((clientX, clientY) /= previous) $ do
+                  -- Move the leading half first so neither move covers the old rail.
+                  if clientX < previousX then moveRail >> moveClient else moveClient >> moveRail
+                  writeIORef lastPosition (clientX, clientY)
+                  flush d
+        mouseDragFromRoot
+          (\x y -> whenX stillVisible $ movePair x y)
+          (whenX stillVisible $ do
+            release <- asks currentEvent
+            case release of
+              -- XMonad can coalesce the last motion before release.
+              Just ButtonEvent {ev_event_type = t, ev_x_root = x, ev_y_root = y} | t == buttonRelease -> movePair (fi x) (fi y)
+              _ -> pure ()
+            float client)
   where
     stillVisible = withWindowSet $ \ws -> do
       let visibleTags = map (W.tag . W.workspace) (W.screens ws)

@@ -17,6 +17,7 @@ module XMonad.Csillag.Layouts.WindowCard
     syncRails,
     disposeCards,
     handleRailEvent,
+    mouseDragFromRoot,
     redrawWindow,
   )
 where
@@ -209,12 +210,23 @@ dragTiledCard WindowCardConfig {dragStartAction, dragEndAction} w x y = do
   (_, _, _, win_w, win_h, _, _) <- io $ getGeometry d w
   runAction dragStartAction w
   start_time <- io getCurrentTime
-  mouseDrag (\x' y' -> sendMessage $ DraggingWindow w $ Rectangle (x' - fi x) (y' - fi y) win_w win_h) do
+  mouseDragFromRoot (\x' y' -> sendMessage $ DraggingWindow w $ Rectangle (x' - fi x) (y' - fi y) win_w win_h) do
     end_time <- io getCurrentTime
     sendMessage DraggingStopped
     when (end_time `diffUTCTime` start_time <= (300 / 10 ^ 3 :: NominalDiffTime)) $
       focus w
     runAction dragEndAction w
+
+-- The pointer grab targets the root. A motion event queued before the grab
+-- can still target the rail, whose local coordinates are not screen positions.
+mouseDragFromRoot :: (Position -> Position -> X ()) -> X () -> X ()
+mouseDragFromRoot onMotion onRelease = do
+  root <- asks theRoot
+  mouseDrag (\x y -> do
+    event <- asks currentEvent
+    case event of
+      Just MotionEvent {ev_window = w} | w == root -> onMotion x y
+      _ -> pure ()) onRelease
 
 redrawWindow :: WindowCardConfig a -> Bool -> Maybe (CInt, CInt) -> DecorationWindow -> X ()
 redrawWindow c@WindowCardConfig {buttonSize, buttonSizeIncrease, barButtons, barColor, iconColor, inactiveButtonColor} is_current pointer (DecorationWindow w) = do
