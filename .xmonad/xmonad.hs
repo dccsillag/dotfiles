@@ -129,6 +129,7 @@ normalLayout = {- desktopBackground (Just "/home/daniel/static/backgrounds/lands
 
         windowCardConfig = WindowCardConfig
             { barSize = 30
+            , cardCornerRadius = 12 -- See WINDOWCARD.md for the matching Picom rule.
             , buttonSize = 12
             , buttonSizeIncrease = 0
             , buttonSpacing = 12

@@ -20,13 +20,18 @@ import Control.Monad
 import Data.Bimap (Bimap)
 import Data.Bimap qualified as M
 import Data.List (stripPrefix, (\\))
+import Data.Map.Strict qualified as Map
+import Data.Maybe (catMaybes)
+import Data.Set qualified as Set
 import Data.Time (NominalDiffTime, diffUTCTime, getCurrentTime)
 import Foreign.C.Types (CInt)
 import XMonad
 import XMonad.Actions.AfterDrag
+import XMonad.Csillag.Layouts.WindowCardShape
 import XMonad.Layout.DraggingVisualizer
 import XMonad.Layout.LayoutModifier
 import XMonad.StackSet qualified as W
+import XMonad.Util.Timer (TimerId, handleTimer, startTimer)
 import XMonad.Util.XUtils
 
 instance (Read a, Read b, Ord a, Ord b) => Read (Bimap a b) where
@@ -42,6 +47,7 @@ class (Show a, Read a) => ButtonAction a where
 
 data WindowCardConfig a = WindowCardConfig
   { barSize :: Int,
+    cardCornerRadius :: Int,
     buttonSize :: Int,
     buttonSizeIncrease :: Int,
     buttonSpacing :: Int,
@@ -72,6 +78,7 @@ defaultWindowCardConfig :: WindowCardConfig DefaultButtonAction
 defaultWindowCardConfig =
   WindowCardConfig
     { barSize = 24,
+      cardCornerRadius = 0,
       buttonSize = 10,
       buttonSizeIncrease = 1,
       buttonSpacing = 10,
@@ -103,49 +110,98 @@ defaultWindowCardConfig =
 data WindowCard a w = WindowCard
   { windowcard_config :: WindowCardConfig a,
     windowcard_windowmap :: (Bimap Window DecorationWindow),
+    windowcard_shapes :: Map.Map Window (Dimension, Dimension),
+    windowcard_shape_check :: Maybe (TimerId, Set.Set Window),
     windowcard_currentwindow :: Maybe Window
   }
   deriving (Read, Show)
 
-windowCard config = ModifiedLayout $ WindowCard config M.empty Nothing
+windowCard config = ModifiedLayout $ WindowCard config M.empty Map.empty Nothing Nothing
 
 instance (ButtonAction a) => LayoutModifier (WindowCard a) Window where
-  modifierDescription (WindowCard _ _ _) = "WindowCard"
+  modifierDescription _ = "WindowCard"
 
-  redoLayout (WindowCard config@WindowCardConfig {barSize, barColor} windowmap _) _ stack window_rects = do
-    let windows_to_remove = [(w, w') | (w, w') <- M.toList windowmap, w `notElem` map fst window_rects]
-    let windows_to_add = [(w, r) | (w, r) <- window_rects, w `M.notMember` windowmap, shouldDecorate config r]
+  redoLayout (WindowCard config@WindowCardConfig {barSize, barColor, cardCornerRadius} windowmap shapes pending _) _ stack window_rects = do
+    let decorated = filter (shouldDecorate config . snd) window_rects
+        removed = [(w, rail) | (w, rail) <- M.toList windowmap, w `notElem` map fst decorated]
+        added = [(w, r) | (w, r) <- decorated, w `M.notMember` windowmap]
+        retained = foldl (flip M.delete) windowmap (map fst removed)
+    disposeCards shapes removed
 
-    -- remove and delete decoration windows that ought to be removed:
-    let windowmap' = foldl (flip M.delete) windowmap $ map fst windows_to_remove
-    deleteWindows $ map (xwin . snd) windows_to_remove
-    -- create and add decoration windows that ought to be created:
-    new_windows <- forM windows_to_add $ \(_, rect@(Rectangle _ _ width height)) -> do
-      let rect' = rect {rect_width = fi barSize}
+    d <- asks display
+    newRails <- forM added $ \(w, rect) -> do
       let mask = exposureMask .|. buttonPressMask .|. pointerMotionMask .|. leaveWindowMask
-      w <- createNewWindow rect' (Just mask) barColor True
-      d <- asks display
-      io $ setClassHint d w $ ClassHint "xmonad-decoration" "xmonad"
+      rail <- createNewWindow (rect {rect_width = fi barSize}) (Just mask) barColor True
+      io $ setClassHint d rail $ ClassHint "xmonad-decoration" "xmonad"
+      return (w, DecorationWindow rail)
+    let active = foldl (\m (w, rail) -> M.insert w rail m) retained newRails
 
-      return $ DecorationWindow w
-    let windowmap'' = foldl (\acc (w, w') -> M.insert w w' acc) windowmap' $ zip (fst <$> windows_to_add) new_windows
+    border <- asks (borderWidth . XMonad.config)
+    shapes' <- if cardCornerRadius <= 0 || border /= 0
+      then return Map.empty
+      else do
+        marker <- getAtom "_XMONAD_WINDOWCARD"
+        updates <- forM decorated $ \(w, rect) -> do
+          let rail = xwin (active M.! w)
+              size@(width, height) = (rect_width rect - fi barSize, rect_height rect)
+              previous = Map.lookup w shapes
+          applied <- if previous == Just size
+            then return True
+            else io $ markCardShape d marker cardCornerRadius rail w (fi barSize) width height
+          unless applied $ when (previous /= Nothing) $ io $ clearCardShape d marker rail w
+          return $ if applied then Just (w, size) else Nothing
+        return $ Map.fromList (catMaybes updates)
 
-    -- finally, assemble everything together for the return
-    let window_rects' = window_rects >>= (\(w, r) -> [(w, shrinkWindowRectangle config r), (xwin $ windowmap'' M.! w, r {rect_width = fi barSize})])
-    let layout' = WindowCard config windowmap'' $ fmap W.focus stack
-    return (window_rects', Just layout')
+    let changed = Map.keysSet $ Map.filterWithKey (\w size -> Map.lookup w shapes /= Just size) shapes'
+        queued = changed `Set.union` (Map.keysSet shapes' `Set.intersection` maybe Set.empty snd pending)
+    -- XMonad configures the client after redoLayout returns. Give the client
+    -- time to process the resize; batch checks instead of polling for shapes.
+    pending' <- if Set.null queued
+      then return Nothing
+      else do
+        timer <- maybe (startTimer (1 / 10)) (return . fst) pending
+        return $ Just (timer, queued)
 
-  handleMess (WindowCard config windowmap current_window) message
+    let place (w, r) = case M.lookup w active of
+          Just rail -> [(w, shrinkWindowRectangle config r), (xwin rail, r {rect_width = fi barSize})]
+          Nothing -> [(w, r)]
+    return (concatMap place window_rects, Just $ WindowCard config active shapes' pending' (fmap W.focus stack))
+
+  handleMess layout@(WindowCard config windowmap shapes pending current_window) message
     | Just e <- fromMessage message = do
-        handleEvent config windowmap current_window e
-        return Nothing
-    | Just Hide <- fromMessage message = do
-        hideWindows $ map xwin $ M.elems windowmap
-        return Nothing
-    | Just ReleaseResources <- fromMessage message = do
-        deleteWindows $ map xwin $ M.elems windowmap
-        return $ Just $ WindowCard config M.empty current_window
+        checked <- case pending of
+          Just (timer, queued) -> handleTimer timer e $ do
+            checkCardShapes config windowmap shapes queued
+            return $ Just layout {windowcard_shape_check = Nothing}
+          Nothing -> return Nothing
+        case checked of
+          Just _ -> return checked
+          Nothing -> handleEvent config windowmap current_window e >> return Nothing
+    | Just Hide <- fromMessage message = dispose
+    | Just ReleaseResources <- fromMessage message = dispose
     | otherwise = return Nothing
+    where
+      dispose = do
+        disposeCards shapes (M.toList windowmap)
+        return $ Just $ WindowCard config M.empty Map.empty Nothing Nothing
+
+checkCardShapes :: WindowCardConfig a -> Bimap Window DecorationWindow -> Map.Map Window (Dimension, Dimension) -> Set.Set Window -> X ()
+checkCardShapes WindowCardConfig {barSize, cardCornerRadius} windowmap shapes queued = withDisplay $ \d -> do
+  marker <- getAtom "_XMONAD_WINDOWCARD"
+  forM_ (Set.toList queued) $ \w ->
+    case (M.lookup w windowmap, Map.lookup w shapes) of
+      (Just rail, Just (width, height)) -> withWindowAttributes d w $ \wa ->
+        when (wa_map_state wa == waIsViewable && wa_width wa == fi width && wa_height wa == fi height && wa_border_width wa == 0) $
+          io $ restoreMissingClientShape d marker cardCornerRadius (xwin rail) w (fi barSize) width height
+      _ -> return ()
+
+disposeCards :: Map.Map Window (Dimension, Dimension) -> [(Window, DecorationWindow)] -> X ()
+disposeCards shapes cards = do
+  let shaped = filter ((`Map.member` shapes) . fst) cards
+  unless (null shaped) $ withDisplay $ \d -> do
+    marker <- getAtom "_XMONAD_WINDOWCARD"
+    forM_ shaped $ \(w, rail) -> io $ clearCardShape d marker (xwin rail) w
+  deleteWindows $ map (xwin . snd) cards
 
 handleEvent :: (ButtonAction a) => WindowCardConfig a -> Bimap Window DecorationWindow -> Maybe Window -> Event -> X ()
 handleEvent c@WindowCardConfig {buttonSize, buttonSpacing, barButtons, dragStartAction, dragEndAction} windowmap current_window event
@@ -229,7 +285,7 @@ redrawWindow WindowCardConfig {barSize, buttonSize, buttonSizeIncrease, buttonSp
   io $ freeGC d gc
 
 shouldDecorate :: WindowCardConfig a -> Rectangle -> Bool
-shouldDecorate WindowCardConfig {barSize} (Rectangle _ _ w _) = w > fi barSize
+shouldDecorate WindowCardConfig {barSize} (Rectangle _ _ w h) = barSize > 0 && w > fi barSize && h > 0
 
 shrinkWindowRectangle :: WindowCardConfig a -> Rectangle -> Rectangle
 shrinkWindowRectangle WindowCardConfig {barSize} (Rectangle x y w h) =
