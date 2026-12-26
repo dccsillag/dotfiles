@@ -7,6 +7,6 @@ set recolor-lightcolor '#ffffff'
 set recolor-darkcolor '#000000'
 set recolor-keephue false
 
-set recolor true
+set recolor false
 
 set font "FantasqueSansMono Nerd Font 11"
