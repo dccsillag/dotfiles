@@ -138,13 +138,11 @@ normalLayout = {- desktopBackground (Just "/home/daniel/static/backgrounds/lands
                     { button_color = "#c6002B"
                     , button_hoverColor = "#e6194B"
                     , button_icon = map (map (==1))
-                        [ [1,1,0,0,0,1,1]
-                        , [1,1,1,0,1,1,1]
-                        , [0,1,1,1,1,1,0]
-                        , [0,0,1,1,1,0,0]
-                        , [0,1,1,1,1,1,0]
-                        , [1,1,1,0,1,1,1]
-                        , [1,1,0,0,0,1,1]
+                        [ [1,0,0,0,1]
+                        , [0,1,0,1,0]
+                        , [0,0,1,0,0]
+                        , [0,1,0,1,0]
+                        , [1,0,0,0,1]
                         ]
                     , button_onPress = CloseWindow
                     }
@@ -152,13 +150,11 @@ normalLayout = {- desktopBackground (Just "/home/daniel/static/backgrounds/lands
                     { button_color = "#dfc100"
                     , button_hoverColor = "#ffe119"
                     , button_icon = map (map (==1))
-                        [ [0,0,0,0,0,0,0]
-                        , [0,0,0,0,0,0,0]
-                        , [0,0,0,0,0,0,0]
-                        , [1,1,1,1,1,1,1]
-                        , [1,1,1,1,1,1,1]
-                        , [0,0,0,0,0,0,0]
-                        , [0,0,0,0,0,0,0]
+                        [ [0,0,0,0,0]
+                        , [0,0,0,0,0]
+                        , [1,1,1,1,1]
+                        , [0,0,0,0,0]
+                        , [0,0,0,0,0]
                         ]
                     , button_onPress = CollapseWindow
                     }
@@ -166,13 +162,11 @@ normalLayout = {- desktopBackground (Just "/home/daniel/static/backgrounds/lands
                     { button_color = "#1c942b"
                     , button_hoverColor = "#3cb44b"
                     , button_icon = map (map (==1))
-                        [ [0,0,1,1,1,1,1]
-                        , [0,0,0,1,1,1,1]
-                        , [1,0,0,0,1,1,1]
-                        , [1,1,0,0,0,1,1]
-                        , [1,1,1,0,0,0,1]
-                        , [1,1,1,1,0,0,0]
-                        , [1,1,1,1,1,0,0]
+                        [ [0,0,1,1,1]
+                        , [0,0,0,1,1]
+                        , [1,0,0,0,1]
+                        , [1,1,0,0,0]
+                        , [1,1,1,0,0]
                         ]
                     , button_onPress = MaximizeWindow
                     }

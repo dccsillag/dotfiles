@@ -24,6 +24,7 @@ import Data.Time (NominalDiffTime, diffUTCTime, getCurrentTime)
 import Foreign.C.Types (CInt)
 import XMonad
 import XMonad.Actions.AfterDrag
+import XMonad.Csillag.Layouts.WindowCardCircle (drawCircle)
 import XMonad.Csillag.Layouts.WindowCardShape
 import XMonad.Layout.DraggingVisualizer
 import XMonad.Layout.LayoutModifier
@@ -217,13 +218,8 @@ redrawWindow c@WindowCardConfig {buttonSize, buttonSizeIncrease, barButtons, bar
   io $ setGraphicsExposures d gc False
 
   colorBar <- stringToPixel d barColor
-  colorIcon <- stringToPixel d iconColor
-  colorGray <- stringToPixel d inactiveButtonColor
 
-  forM_ (zip [0 ..] barButtons) \(i, BarButton color hoverColor icon onPress) -> do
-    color' <- stringToPixel d color
-    hoverColor' <- stringToPixel d hoverColor
-
+  forM_ (zip [0 ..] barButtons) \(i, BarButton color hoverColor icon _) -> do
     let (left, top) = buttonPosition c i
         x = fi left
         y = fi top
@@ -232,20 +228,9 @@ redrawWindow c@WindowCardConfig {buttonSize, buttonSizeIncrease, barButtons, bar
     io $ setForeground d gc colorBar
     io $ fillRectangle d w gc (x - fi buttonSizeIncrease) (y - fi buttonSizeIncrease) (fi buttonSize + 2 * fi buttonSizeIncrease) (fi buttonSize + 2 * fi buttonSizeIncrease)
 
-    io $ setForeground d gc $ if is_focused then hoverColor' else if is_current then color' else colorGray
-
-    -- fillRectangle d w gc x y buttonSize buttonSize
     if is_focused
-      then io $ fillArc d w gc (x - fi buttonSizeIncrease) (y - fi buttonSizeIncrease) (fi buttonSize + 2 * fi buttonSizeIncrease) (fi buttonSize + 2 * fi buttonSizeIncrease) 0 (360 * 64)
-      else io $ fillArc d w gc x y (fi buttonSize) (fi buttonSize) 0 (360 * 64)
-
-    io $ setForeground d gc colorIcon
-
-    when is_focused do
-      let (width, height) = iconDims icon
-      let x' = x + fi (buttonSize - width) `div` 2 + 1
-          y' = y + fi (buttonSize - height) `div` 2 + 1
-      io $ drawPoints d w gc (iconToPoints x' y' icon) coordModeOrigin
+      then drawCircle w gc (x - fi buttonSizeIncrease) (y - fi buttonSizeIncrease) (fi buttonSize + 2 * fi buttonSizeIncrease) barColor hoverColor (Just (iconColor, icon))
+      else drawCircle w gc x y (fi buttonSize) barColor (if is_current then color else inactiveButtonColor) Nothing
 
   io $ freeGC d gc
 
@@ -270,10 +255,3 @@ shouldDecorate WindowCardConfig {barSize} (Rectangle _ _ w h) = barSize > 0 && w
 shrinkWindowRectangle :: WindowCardConfig a -> Rectangle -> Rectangle
 shrinkWindowRectangle WindowCardConfig {barSize} (Rectangle x y w h) =
   Rectangle (x + fi barSize) y (w - fi barSize) h
-
-iconDims :: [[Bool]] -> (Int, Int)
-iconDims img@(h : _) = (length h, length img)
-iconDims [] = (0, 0)
-
-iconToPoints :: Position -> Position -> [[Bool]] -> [Point]
-iconToPoints x y icon = [Point (x + j) (y + i) | (i, row) <- zip [0 ..] icon, (j, bit) <- zip [0 ..] row, bit]
