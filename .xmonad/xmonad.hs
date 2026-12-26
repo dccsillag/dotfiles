@@ -27,6 +27,7 @@ import XMonad.Csillag.Commands
 import XMonad.Csillag.Consts
 import XMonad.Csillag.Externals
 import XMonad.Csillag.Keys
+import XMonad.Csillag.Layouts.FloatingWindowCard (withFloatingWindowCards)
 import XMonad.Csillag.Layouts.TreeLayout
 import XMonad.Csillag.Layouts.WindowCard
 import XMonad.Csillag.Scratchpads
@@ -91,7 +92,7 @@ myXMonadConfig = do
             addDescrKeys' ((mod1Mask, xK_F1), \x -> writeFile "/tmp/xmonad-help.txt" (unlines $ showKm x) >> spawn (termRun "less /tmp/xmonad-help.txt")) myKeys $
               rescreenHook rescreenConfig $
                 docks $
-                  def
+                  withFloatingWindowCards floatingWindowCardConfig $ def
                     { terminal = termSpawn,
                       modMask = mod4Mask, -- Super key
                       focusFollowsMouse = False,
@@ -127,7 +128,13 @@ normalLayout = {- desktopBackground (Just "/home/daniel/static/backgrounds/lands
         gapsize = 8
         gapsize' = 6
 
-        windowCardConfig = WindowCardConfig
+floatingWindowCardConfig :: WindowCardConfig ButtonActions
+floatingWindowCardConfig = windowCardConfig
+    { barButtons = filter ((== CloseWindow) . button_onPress) (barButtons windowCardConfig) }
+
+windowCardConfig :: WindowCardConfig ButtonActions
+windowCardConfig =
+        WindowCardConfig
             { barSize = 30
             , cardCornerRadius = 12 -- See WINDOWCARD.md for the matching Picom rule.
             , buttonSize = 12
@@ -184,7 +191,7 @@ data ButtonActions = CloseWindow
                    | CollapseWindow
                    | PickWindow
                    | PlaceWindow
-                   deriving (Show, Read)
+                   deriving (Eq, Show, Read)
 instance ButtonAction ButtonActions where
     runAction CloseWindow w = killWindow w
     runAction MaximizeWindow w = focus w >> sendMessage (maximizeRestore w)

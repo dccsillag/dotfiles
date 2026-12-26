@@ -13,6 +13,11 @@ module XMonad.Csillag.Layouts.WindowCard
     ButtonAction (..),
     BarButton (..),
     defaultWindowCardConfig,
+    DecorationWindow (..),
+    syncRails,
+    disposeCards,
+    handleRailEvent,
+    redrawWindow,
   )
 where
 
@@ -117,24 +122,9 @@ windowCard config = ModifiedLayout $ WindowCard config M.empty emptyShapeState N
 instance (ButtonAction a) => LayoutModifier (WindowCard a) Window where
   modifierDescription (WindowCard _ _ _ _) = "WindowCard"
 
-  redoLayout (WindowCard config@WindowCardConfig {barSize, barColor, cardCornerRadius} windowmap shapes _) _ stack window_rects = do
+  redoLayout (WindowCard config@WindowCardConfig {barSize, cardCornerRadius} windowmap shapes _) _ stack window_rects = do
     let decorated = filter (shouldDecorate config . snd) window_rects
-    let windows_to_remove = [(w, w') | (w, w') <- M.toList windowmap, w `notElem` map fst decorated]
-    let windows_to_add = [(w, r) | (w, r) <- decorated, w `M.notMember` windowmap]
-
-    -- remove and delete decoration windows that ought to be removed:
-    let windowmap' = foldl (flip M.delete) windowmap $ map fst windows_to_remove
-    disposeCards shapes windows_to_remove
-    -- create and add decoration windows that ought to be created:
-    new_windows <- forM windows_to_add $ \(_, rect@(Rectangle _ _ width height)) -> do
-      let rect' = rect {rect_width = fi barSize}
-      let mask = exposureMask .|. buttonPressMask .|. pointerMotionMask .|. leaveWindowMask
-      w <- createNewWindow rect' (Just mask) barColor True
-      d <- asks display
-      io $ setClassHint d w $ ClassHint "xmonad-decoration" "xmonad"
-
-      return $ DecorationWindow w
-    let windowmap'' = foldl (\acc (w, w') -> M.insert w w' acc) windowmap' $ zip (fst <$> windows_to_add) new_windows
+    windowmap'' <- syncRails config shapes windowmap [(w, r {rect_width = fi barSize}) | (w, r) <- decorated]
 
     let targets =
           [ (w, CardShape (xwin w') (rect_width r - fi barSize, rect_height r))
@@ -156,7 +146,7 @@ instance (ButtonAction a) => LayoutModifier (WindowCard a) Window where
         case checked of
           Just shapes' -> return $ Just layout {windowcard_shapes = shapes'}
           Nothing -> do
-            handleEvent config windowmap current_window e
+            handleRailEvent config (dragTiledCard config) windowmap current_window e
             return Nothing
     | Just Hide <- fromMessage message = dispose
     | Just ReleaseResources <- fromMessage message = dispose
@@ -166,13 +156,27 @@ instance (ButtonAction a) => LayoutModifier (WindowCard a) Window where
         disposeCards shapes (M.toList windowmap)
         return $ Just $ WindowCard config M.empty emptyShapeState Nothing
 
+-- Keep one rail per client in the requested set. The caller places/maps the rails.
+syncRails :: WindowCardConfig a -> ShapeState -> Bimap Window DecorationWindow -> [(Window, Rectangle)] -> X (Bimap Window DecorationWindow)
+syncRails WindowCardConfig {barColor} shapes rails desired = do
+  let removed = filter ((`notElem` map fst desired) . fst) (M.toList rails)
+      added = filter ((`M.notMember` rails) . fst) desired
+  disposeCards shapes removed
+  foldM addRail (foldl (flip M.delete) rails (map fst removed)) added
+  where
+    addRail acc (client, rect) = do
+      let mask = exposureMask .|. buttonPressMask .|. pointerMotionMask .|. leaveWindowMask
+      w <- createNewWindow rect (Just mask) barColor True
+      withDisplay $ \d -> io $ setClassHint d w $ ClassHint "xmonad-decoration" "xmonad"
+      return $ M.insert client (DecorationWindow w) acc
+
 disposeCards :: ShapeState -> [(Window, DecorationWindow)] -> X ()
 disposeCards shapes cards = do
   clearCardShapes shapes (map fst cards)
   deleteWindows $ map (xwin . snd) cards
 
-handleEvent :: (ButtonAction a) => WindowCardConfig a -> Bimap Window DecorationWindow -> Maybe Window -> Event -> X ()
-handleEvent c@WindowCardConfig {barButtons, dragStartAction, dragEndAction} windowmap current_window event
+handleRailEvent :: (ButtonAction a) => WindowCardConfig a -> (Window -> CInt -> CInt -> X ()) -> Bimap Window DecorationWindow -> Maybe Window -> Event -> X ()
+handleRailEvent c@WindowCardConfig {barButtons} dragCard windowmap current_window event
   | PropertyEvent {ev_window = w} <- event,
     Just w' <- M.lookup w windowmap =
       redrawWindow c (Just w == current_window) Nothing w'
@@ -197,19 +201,20 @@ handleEvent c@WindowCardConfig {barButtons, dragStartAction, dragEndAction} wind
     considerClick i ((BarButton _ _ _ action) : buttons) x y w
       | buttonHit c i (x, y) = runAction action w
       | otherwise = considerClick (succ i) buttons x y w
-    considerClick _ [] x y w = do
-      -- pressed on the bar, not on a button
-      d <- asks display
-      (_, _, _, win_w, win_h, _, _) <- io $ getGeometry d w
+    considerClick _ [] x y w = dragCard w x y
 
-      runAction dragStartAction w
-      start_time <- io getCurrentTime
-      mouseDrag (\x' y' -> sendMessage $ DraggingWindow w $ Rectangle (x' - fi x) (y' - fi y) win_w win_h) do
-        end_time <- io getCurrentTime
-        sendMessage DraggingStopped
-        when (end_time `diffUTCTime` start_time <= (300 / 10 ^ 3 :: NominalDiffTime)) $
-          focus w
-        runAction dragEndAction w
+dragTiledCard :: ButtonAction a => WindowCardConfig a -> Window -> CInt -> CInt -> X ()
+dragTiledCard WindowCardConfig {dragStartAction, dragEndAction} w x y = do
+  d <- asks display
+  (_, _, _, win_w, win_h, _, _) <- io $ getGeometry d w
+  runAction dragStartAction w
+  start_time <- io getCurrentTime
+  mouseDrag (\x' y' -> sendMessage $ DraggingWindow w $ Rectangle (x' - fi x) (y' - fi y) win_w win_h) do
+    end_time <- io getCurrentTime
+    sendMessage DraggingStopped
+    when (end_time `diffUTCTime` start_time <= (300 / 10 ^ 3 :: NominalDiffTime)) $
+      focus w
+    runAction dragEndAction w
 
 redrawWindow :: WindowCardConfig a -> Bool -> Maybe (CInt, CInt) -> DecorationWindow -> X ()
 redrawWindow c@WindowCardConfig {buttonSize, buttonSizeIncrease, barButtons, barColor, iconColor, inactiveButtonColor} is_current pointer (DecorationWindow w) = do
