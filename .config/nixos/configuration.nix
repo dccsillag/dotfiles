@@ -2,6 +2,15 @@
 # your system.  Help is available in the configuration.nix(5) man page
 # and in the NixOS manual (accessible by running ‘nixos-help’).
 
+let
+  nix-flatpak = (import <nixpkgs> {}).fetchFromGitHub {
+    owner = "gmodena";
+    repo = "nix-flatpak";
+    rev = "v0.7.0";
+    hash = "sha256-7ZCulYUD9RmJIDULTRkGLSW1faMpDlPKcbWJLYHoXcs=";
+  };
+in
+
 { config, pkgs, ... }:
 
 let
@@ -192,6 +201,8 @@ in
 {
   imports =
     [
+      "${nix-flatpak}/modules/nixos.nix"
+
       # Include the results of the hardware scan.
       ./hardware-configuration.nix
       # Include machine-local configuration.
@@ -284,6 +295,9 @@ in
 
   # Setup Vulkan
   hardware.graphics.enable = true;
+  hardware.graphics.extraPackages = with pkgs; [
+    intel-media-driver
+  ];
 
   # # Setup Intel GPU
   # services.xserver.videoDrivers = [ "intel" ];
@@ -607,6 +621,7 @@ in
       llm-jq = true;
     })
     unstable.opencode
+    unstable.pi-coding-agent
     unstable.gemini-cli
     # llama-cpp
     unstable.runpodctl
@@ -651,6 +666,7 @@ in
     # File manager
     lf
     yazi
+    nautilus
 
     # Calculator
     unstable.numbat
@@ -727,7 +743,7 @@ in
     mons
     gnome-boxes
     dnsmasq  # for VM networking
-    bottles
+    # bottles
     napari
     galaxy-buds-client
 
@@ -763,7 +779,7 @@ in
     gnome-calendar
     geary
     thunderbird
-    # snes9x-gtk
+    snes9x-gtk
     ryubing
     unstable.dolphin-emu
     blender
@@ -795,7 +811,6 @@ in
   #
   # If you simply want to keep the behaviour in < 1.17, which uses the first
   # portal implementation found in lexicographical order, use the following:
-  xdg.portal.config.common.default = "*";
   fonts.packages = with pkgs; [
     google-fonts
     corefonts
@@ -887,8 +902,23 @@ in
   #   };
   # };
 
-  services.flatpak.enable = true;
-  xdg.portal.enable = true;
+  services.flatpak = {
+    enable = true;
+    packages = [
+      "com.github.tchx84.Flatseal"
+      "com.usebottles.bottles"
+    ];
+  };
+  xdg.portal = {
+    enable = true;
+    extraPortals = [
+      pkgs.xdg-desktop-portal-gtk
+    ];
+    config.common = {
+      default = [ "gtk" ];
+      "org.freedesktop.impl.portal.FileChooser" = [ "gtk" ];
+    };
+  };
 
   # Ollama:
   services.ollama.enable = true;
