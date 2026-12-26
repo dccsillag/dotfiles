@@ -147,7 +147,7 @@ instance (ButtonAction a) => LayoutModifier (WindowCard a) Window where
         case checked of
           Just shapes' -> return $ Just layout {windowcard_shapes = shapes'}
           Nothing -> do
-            handleRailEvent config (const (repeat True)) (dragTiledCard config) windowmap current_window e
+            handleRailEvent config (dragTiledCard config) windowmap current_window e
             return Nothing
     | Just Hide <- fromMessage message = dispose
     | Just ReleaseResources <- fromMessage message = dispose
@@ -176,8 +176,8 @@ disposeCards shapes cards = do
   clearCardShapes shapes (map fst cards)
   deleteWindows $ map (xwin . snd) cards
 
-handleRailEvent :: (ButtonAction a) => WindowCardConfig a -> (Window -> [Bool]) -> (Window -> CInt -> CInt -> X ()) -> Bimap Window DecorationWindow -> Maybe Window -> Event -> X ()
-handleRailEvent c buttonsFor dragCard windowmap current_window event
+handleRailEvent :: (ButtonAction a) => WindowCardConfig a -> (Window -> CInt -> CInt -> X ()) -> Bimap Window DecorationWindow -> Maybe Window -> Event -> X ()
+handleRailEvent c dragCard windowmap current_window event
   | PropertyEvent {ev_window = w} <- event,
     Just w' <- M.lookup w windowmap = redraw w Nothing w'
   | ExposeEvent {ev_window = w, ev_count = 0} <- event,
@@ -185,7 +185,7 @@ handleRailEvent c buttonsFor dragCard windowmap current_window event
   | ButtonEvent {ev_window = w', ev_event_type = et, ev_x = ex, ev_y = ey} <- event,
     et == buttonPress,
     Just w <- M.lookupR (DecorationWindow w') windowmap =
-      considerClick (enabledButtons c (buttonsFor w)) ex ey w
+      considerClick (zip [0 ..] (barButtons c)) ex ey w
   | MotionEvent {ev_window = w', ev_event_type = et, ev_x, ev_y} <- event,
     et == motionNotify,
     Just w <- M.lookupR (DecorationWindow w') windowmap = redraw w (Just (ev_x, ev_y)) (DecorationWindow w')
@@ -194,15 +194,11 @@ handleRailEvent c buttonsFor dragCard windowmap current_window event
     Just w <- M.lookupR (DecorationWindow w') windowmap = redraw w Nothing (DecorationWindow w')
   | otherwise = return ()
   where
-    redraw w = redrawWindow c (buttonsFor w) (Just w == current_window)
+    redraw w = redrawWindow c (Just w == current_window)
     considerClick ((i, BarButton _ _ _ action) : buttons) x y w
       | buttonHit c i (x, y) = runAction action w
       | otherwise = considerClick buttons x y w
     considerClick [] x y w = dragCard w x y
-
--- Number the slots before hiding buttons so the other controls don't move.
-enabledButtons :: WindowCardConfig a -> [Bool] -> [(Int, BarButton a)]
-enabledButtons c enabled = [slot | (slot, True) <- zip (zip [0 ..] (barButtons c)) enabled]
 
 dragTiledCard :: ButtonAction a => WindowCardConfig a -> Window -> CInt -> CInt -> X ()
 dragTiledCard WindowCardConfig {dragStartAction, dragEndAction} w x y = do
@@ -228,8 +224,8 @@ mouseDragFromRoot onMotion onRelease = do
       Just MotionEvent {ev_window = w} | w == root -> onMotion x y
       _ -> pure ()) onRelease
 
-redrawWindow :: WindowCardConfig a -> [Bool] -> Bool -> Maybe (CInt, CInt) -> DecorationWindow -> X ()
-redrawWindow c@WindowCardConfig {barSize, barButtons, buttonSize, buttonSizeIncrease, barColor, iconColor, inactiveButtonColor} enabled is_current pointer (DecorationWindow w) =
+redrawWindow :: WindowCardConfig a -> Bool -> Maybe (CInt, CInt) -> DecorationWindow -> X ()
+redrawWindow c@WindowCardConfig {barSize, barButtons, buttonSize, buttonSizeIncrease, barColor, iconColor, inactiveButtonColor} is_current pointer (DecorationWindow w) =
   when (barSize > 0 && buttonSize > 0 && not (null barButtons) && height > 0) $ withDisplay $ \d -> do
     let width = fi barSize
     canvas <- io $ createPixmap d w width (fi height) (defaultDepth d (defaultScreen d))
@@ -239,7 +235,7 @@ redrawWindow c@WindowCardConfig {barSize, barButtons, buttonSize, buttonSizeIncr
       setGraphicsExposures d gc False
       setForeground d gc colorBar
       fillRectangle d canvas gc 0 0 width (fi height)
-    forM_ (enabledButtons c enabled) \(i, BarButton color hoverColor icon _) -> do
+    forM_ (zip [0 ..] barButtons) \(i, BarButton color hoverColor icon _) -> do
       let (left, top) = buttonPosition c i
           x = fi left
           y = fi top

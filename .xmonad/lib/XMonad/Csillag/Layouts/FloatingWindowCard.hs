@@ -3,7 +3,7 @@
 module XMonad.Csillag.Layouts.FloatingWindowCard
   ( withFloatingWindowCards, mouseMoveFloatingCard, mouseResizeFloatingCard, placeFloatingCard ) where
 
-import Control.Monad (filterM, forM, forM_, when)
+import Control.Monad (filterM, forM_, when)
 import Data.Bimap (Bimap)
 import qualified Data.Bimap as Bimap
 import Data.Bits (bit)
@@ -30,27 +30,21 @@ data FloatingCards = FloatingCards
     floatingRails :: Bimap Window DecorationWindow,
     placements :: Map.Map Window CardPlacement,
     floatingShapes :: ShapeState,
-    floatingFocus :: Maybe Window,
-    visibleButtons :: Map.Map Window [Bool]
+    floatingFocus :: Maybe Window
   }
 
 instance ExtensionClass FloatingCards where
-  initialValue = FloatingCards (RailStyle 0 0) Bimap.empty Map.empty emptyShapeState Nothing Map.empty
+  initialValue = FloatingCards (RailStyle 0 0) Bimap.empty Map.empty emptyShapeState Nothing
 
-withFloatingWindowCards :: ButtonAction a => WindowCardConfig a -> (a -> Query Bool) -> XConfig l -> XConfig l
-withFloatingWindowCards cardConfig showButton conf =
+withFloatingWindowCards :: ButtonAction a => WindowCardConfig a -> XConfig l -> XConfig l
+withFloatingWindowCards cardConfig conf =
   conf
-    { logHook = logHook conf >> syncFloatingCards cardConfig readButtons,
-      handleEventHook = handleFloatingCards cardConfig readButtons <+> handleEventHook conf
+    { logHook = logHook conf >> syncFloatingCards cardConfig,
+      handleEventHook = handleFloatingCards cardConfig <+> handleEventHook conf
     }
-  where
-    readButtons w = traverse (\b -> runQuery (showButton (button_onPress b)) w) (barButtons cardConfig)
 
-buttonsFor :: Map.Map Window [Bool] -> Window -> [Bool]
-buttonsFor buttons w = Map.findWithDefault (repeat True) w buttons
-
-syncFloatingCards :: WindowCardConfig a -> (Window -> X [Bool]) -> X ()
-syncFloatingCards cardConfig@WindowCardConfig {barSize, cardCornerRadius} readButtons = withWindowSet $ \ws -> do
+syncFloatingCards :: WindowCardConfig a -> X ()
+syncFloatingCards cardConfig@WindowCardConfig {barSize, cardCornerRadius} = withWindowSet $ \ws -> do
   old <- XS.get
   let look = RailStyle barSize cardCornerRadius
       floats =
@@ -67,20 +61,17 @@ syncFloatingCards cardConfig@WindowCardConfig {barSize, cardCornerRadius} readBu
     pure (isNothing transient && not fullscreen)) floats
   rails <- syncRails cardConfig (floatingShapes old) (floatingRails old)
     [(w, railRectangle look rect) | (w, _, rect) <- eligible]
-  buttons <- fmap Map.fromList $ forM eligible $ \(w, _, _) ->
-    (,) w <$> maybe (readButtons w) pure (Map.lookup w (visibleButtons old))
   let focused = W.peek ws
       next = old
         { style = look,
           floatingRails = rails,
           floatingFocus = focused,
-          visibleButtons = buttons,
           placements = Map.fromList [(w, p) | (w, bounds, rect) <- eligible, Just p <- [cardPlacement look bounds rect]]
         }
   applyPlacements True Nothing old next
   forM_ (Bimap.toList rails) $ \(w, rail) ->
     when (Map.member w (placements next) && (Just w == focused) /= (Just w == floatingFocus old)) $
-      redrawWindow cardConfig (buttonsFor buttons w) (Just w == focused) Nothing rail
+      redrawWindow cardConfig (Just w == focused) Nothing rail
 
 railRectangle :: RailStyle -> Rectangle -> Rectangle
 railRectangle RailStyle {railWidth} (Rectangle x y _ h) = Rectangle (x - fi railWidth) y (fi railWidth) (max 1 h)
@@ -136,10 +127,10 @@ configureRectangle d w (Rectangle x y width height) (Rectangle x' y' width' heig
     (False, True) -> resizeWindow d w width' height'
     (False, False) -> pure ()
 
-handleFloatingCards :: ButtonAction a => WindowCardConfig a -> (Window -> X [Bool]) -> Event -> X All
-handleFloatingCards cardConfig@WindowCardConfig {barSize, cardCornerRadius} readButtons event = do
-  state@FloatingCards {floatingRails = rails, floatingShapes = shapes, floatingFocus = focused, visibleButtons = buttons} <- XS.get
-  let dispatch choices = handleRailEvent cardConfig (buttonsFor choices) dragCard rails focused event
+handleFloatingCards :: ButtonAction a => WindowCardConfig a -> Event -> X All
+handleFloatingCards cardConfig@WindowCardConfig {barSize, cardCornerRadius} event = do
+  state@FloatingCards {floatingRails = rails, floatingShapes = shapes, floatingFocus = focused} <- XS.get
+  let dispatch = handleRailEvent cardConfig dragCard rails focused event
   restarting <- case event of
     ClientMessageEvent {ev_message_type = messageType} -> (== messageType) <$> getAtom "XMONAD_RESTART"
     _ -> pure False
@@ -150,23 +141,14 @@ handleFloatingCards cardConfig@WindowCardConfig {barSize, cardCornerRadius} read
       pure (All True)
     ButtonEvent {ev_window = rail, ev_event_type = eventType, ev_button = button}
       | eventType == buttonPress, Just _ <- Bimap.lookupR (DecorationWindow rail) rails -> do
-          when (button == button1) $ dispatch buttons
+          when (button == button1) dispatch
           pure (All False)
-    PropertyEvent {ev_window = w, ev_atom = atom} | Bimap.member w rails -> do
-      -- Named scratchpads can match on title as well as WM_CLASS.
-      identityAtoms <- mapM getAtom ["WM_CLASS", "WM_NAME", "_NET_WM_NAME"]
-      buttons' <- if atom `elem` identityAtoms
-        then (\choices -> Map.insert w choices buttons) <$> readButtons w
-        else pure buttons
-      when (buttons' /= buttons) $ do
-        XS.put state {visibleButtons = buttons'}
-        dispatch buttons'
-      pure (All True)
+    PropertyEvent {} -> pure (All True) -- Client properties do not affect the floating controls.
     _ -> do
       checked <- handleShapeTimer cardCornerRadius (fi barSize) shapes event
       case checked of
         Just shapes' -> XS.put state {floatingShapes = shapes'}
-        Nothing -> dispatch buttons
+        Nothing -> dispatch
       pure (All True)
   where
     dragCard w _ _ = focus w >> mouseMoveFloatingCard w

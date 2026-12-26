@@ -93,10 +93,3 @@ myScratchpads =
 
 scratchpadRect :: W.RationalRect
 scratchpadRect = W.RationalRect 0.05 0.05 0.9 0.9
-
-isConfiguredScratchpad :: Query Bool
-isConfiguredScratchpad = foldr matches (pure False) myScratchpads
-  where
-    matches pad rest = do
-      match <- query pad
-      if match then pure True else rest

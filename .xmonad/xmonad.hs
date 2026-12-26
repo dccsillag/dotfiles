@@ -92,7 +92,7 @@ myXMonadConfig = do
             addDescrKeys' ((mod1Mask, xK_F1), \x -> writeFile "/tmp/xmonad-help.txt" (unlines $ showKm x) >> spawn (termRun "less /tmp/xmonad-help.txt")) myKeys $
               rescreenHook rescreenConfig $
                 docks $
-                  withFloatingWindowCards floatingWindowCardConfig showFloatingButton $ def
+                  withFloatingWindowCards floatingWindowCardConfig $ def
                     { terminal = termSpawn,
                       modMask = mod4Mask, -- Super key
                       focusFollowsMouse = False,
@@ -146,10 +146,6 @@ floatingWindowCardConfig = windowCardConfig
             ]
         , button_onPress = ReturnToTree
         }
-
-showFloatingButton :: ButtonActions -> Query Bool
-showFloatingButton ReturnToTree = not <$> isConfiguredScratchpad
-showFloatingButton _ = pure True
 
 windowCardConfig :: WindowCardConfig ButtonActions
 windowCardConfig =
@@ -218,8 +214,7 @@ instance ButtonAction ButtonActions where
     runAction MaximizeWindow w = focus w >> sendMessage (maximizeRestore w)
     runAction CollapseWindow w = focus w >> sendMessage (toggleCollapsed w)
     runAction ExpandFloatingWindow w = placeFloatingCard (barSize floatingWindowCardConfig) scratchpadRect w
-    runAction ReturnToTree w = whenX (runQuery (showFloatingButton ReturnToTree) w) $
-        windows (W.sink w . W.focusWindow w)
+    runAction ReturnToTree w = windows (W.sink w . W.focusWindow w)
     runAction PickWindow w = sendMessage $ pickOrPlace w
     runAction PlaceWindow w = do
         -- first, let's get the window under the cursor (if there is any)
