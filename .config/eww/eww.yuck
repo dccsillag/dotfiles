@@ -36,23 +36,29 @@
 (defwidget sysmonitor []
            (box :orientation "horizontal"
                 :halign "start"
-                :class "metrics"
                 :space-evenly false
-                :spacing 14
+                :spacing 7
                 (box :orientation "horizontal"
-                     :space-evenly true
-                     (sensor :label " " :value {round(EWW_CPU.avg, 0)} :postfix "%" :threshold-light 10 :threshold-med 30 :threshold-heavy 80)
-                     (sensor :label " " :value {round(EWW_RAM.used_mem_perc, 0)} :postfix "%" :threshold-light 10 :threshold-med 40 :threshold-heavy 80)
-                     (sensor :label " " :value {round(100 * (EWW_RAM.total_swap - EWW_RAM.free_swap) / EWW_RAM.total_swap, 0)} :postfix "%" :threshold-light 10 :threshold-med 40 :threshold-heavy 80)
-                     (sensor :label " " :value {EWW_TEMPS.CORETEMP_PACKAGE_ID_0} :postfix "℃" :threshold-light 55 :threshold-med 65 :threshold-heavy 75))
-                ;; (metric :label "󰂀" (caution :t 20 :leq "danger" :gt "ok" :value {EWW_BATTERY.BAT0.capacity} :postfix {"%" + {"Charging": "↑", "Discharging": "↓", "Not charging": " ", "Full": "✓", "Unknown": "?"}[EWW_BATTERY.BAT0.status]}))
-                (box :orientation "horizontal" :space-evenly true
-                     (indicator :label " " :onoff "${mic}")
-                     (indicator :label "󰄀 " :onoff "${camera}")
-                     (indicator :label "󰩠 " :onoff "${vpn}"))
-                ;; (metric :label "" (literal :content "${mic}"))
-                ;; (metric :label "󰄀" (literal :content "${camera}"))
-                ))
+                     :halign "start"
+                     :class "metrics"
+                     :space-evenly false
+                     :spacing 14
+                     (box :orientation "horizontal"
+                          :space-evenly true
+                          (sensor :label " " :value {round(EWW_CPU.avg, 0)} :postfix "%" :threshold-light 10 :threshold-med 30 :threshold-heavy 80)
+                          (sensor :label " " :value {round(EWW_RAM.used_mem_perc, 0)} :postfix "%" :threshold-light 10 :threshold-med 40 :threshold-heavy 80)
+                          (sensor :label " " :value {round(100 * (EWW_RAM.total_swap - EWW_RAM.free_swap) / EWW_RAM.total_swap, 0)} :postfix "%" :threshold-light 10 :threshold-med 40 :threshold-heavy 80)
+                          (sensor :label " " :value {EWW_TEMPS.CORETEMP_PACKAGE_ID_0} :postfix "℃" :threshold-light 55 :threshold-med 65 :threshold-heavy 75)
+                          )
+                     ;; (metric :label "󰂀" (caution :t 20 :leq "danger" :gt "ok" :value {EWW_BATTERY.BAT0.capacity} :postfix {"%" + {"Charging": "↑", "Discharging": "↓", "Not charging": " ", "Full": "✓", "Unknown": "?"}[EWW_BATTERY.BAT0.status]}))
+                     (box :orientation "horizontal" :space-evenly true
+                          (indicator :label " " :onoff "${mic}")
+                          (indicator :label "󰄀 " :onoff "${camera}")
+                          (indicator :label "󰩠 " :onoff "${vpn}"))
+                     ;; (metric :label "" (literal :content "${mic}"))
+                     ;; (metric :label "󰄀" (literal :content "${camera}"))
+                     )
+                (ai-usage-widget :threshold-light 25 :threshold-med 50 :threshold-heavy 85)))
 (defwidget sensor [label threshold-light threshold-med threshold-heavy value postfix]
            (box :orientation "horizontal"
                 :class "sensor"
@@ -81,6 +87,27 @@
 (defpoll vpn-country
          :interval "1m"
          `curl -s ipinfo.io/country`)
+(defwidget ai-usage-widget [threshold-light threshold-med threshold-heavy]
+           (box :orientation "horizontal"
+                :class "ai-usage"
+                :halign "start"
+                :space-evenly false
+                ; :spacing 0
+                :spacing 4
+                " "
+                ; ""
+                "${jq(openai-usage, '.five_hour.remaining_percent')}%"
+                ; (sensor :label " " :value {100-openai-usage-5h} :postfix "%" :threshold-light 25 :threshold-med 50 :threshold-heavy 85)
+                (box :class "ai-usage-sublabel" "5h")
+                "${jq(openai-usage, '.seven_day.remaining_percent')}%"
+                ; (sensor :label " " :value {100-openai-usage-7d} :postfix "%" :threshold-light 25 :threshold-med 50 :threshold-heavy 85)
+                (box :class "ai-usage-sublabel" "7d")
+                (box :class "ai-reset" {min(jq(openai-usage, '.five_hour.remaining_percent'), jq(openai-usage, '.seven_day.remaining_percent')) < 35 ? "(Next reset in ${jq(openai-usage, '.reset_in', 'r')}.)" : ""})
+                )
+           )
+(defpoll openai-usage
+         :interval "5m"
+         `codex-usage`)
 
 (defwidget wmcontrols []
            (box :orientation "horizontal"

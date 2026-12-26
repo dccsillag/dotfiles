@@ -622,6 +622,7 @@ in
     })
     unstable.opencode
     unstable.pi-coding-agent
+    (pkgs.callPackage ./pkgs/codex-usage {})
     unstable.gemini-cli
     # llama-cpp
     unstable.runpodctl

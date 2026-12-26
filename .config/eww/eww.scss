@@ -80,6 +80,24 @@
   /* color: #e60001; */
 }
 
+.ai-usage {
+  font: 14px Lato Regular;
+  padding: 5px;
+  margin: 2px 4px;
+}
+.ai-usage-sublabel {
+  font: 11px Lato Regular;
+  color: #aaaaaa;
+  padding: 5px;
+  margin-left: -6px;
+  // margin-left: -15px;
+  // margin-right: -7px;
+  margin-top: -5px;
+}
+.ai-reset {
+  color: #cccccc;
+}
+
 .indicator-off {
   color: #CCCCCC;
 }
