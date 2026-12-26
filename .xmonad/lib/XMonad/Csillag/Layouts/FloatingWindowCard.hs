@@ -3,7 +3,7 @@
 module XMonad.Csillag.Layouts.FloatingWindowCard
   ( withFloatingWindowCards, mouseMoveFloatingCard, mouseResizeFloatingCard, placeFloatingCard ) where
 
-import Control.Monad (filterM, forM_, when)
+import Control.Monad (filterM, forM_, guard, when)
 import Data.Bimap (Bimap)
 import qualified Data.Bimap as Bimap
 import Data.Bits (bit)
@@ -17,9 +17,12 @@ import XMonad.Csillag.Layouts.WindowCardShape
 import XMonad.Hooks.ManageHelpers (isFullscreen)
 import qualified XMonad.StackSet as W
 import qualified XMonad.Util.ExtensibleState as XS
-import XMonad.Util.XUtils (fi)
+import XMonad.Util.XUtils (fi, stringToPixel)
 
-data RailStyle = RailStyle {railWidth :: Int, cornerRadius :: Int}
+data GripStyle = GripStyle Int Pixel -- Topmost safe grip position; grip color.
+
+data RailStyle = RailStyle
+  { railWidth :: Int, cornerRadius :: Int, resizeGripStyle :: Maybe GripStyle }
 
 -- The model supplies client rectangles. Keep only the last applied rail
 -- rectangles here; a missing placement means the retained rail is hidden.
@@ -34,7 +37,7 @@ data FloatingCards = FloatingCards
   }
 
 instance ExtensionClass FloatingCards where
-  initialValue = FloatingCards (RailStyle 0 0) Bimap.empty Map.empty emptyShapeState Nothing
+  initialValue = FloatingCards (RailStyle 0 0 Nothing) Bimap.empty Map.empty emptyShapeState Nothing
 
 withFloatingWindowCards :: ButtonAction a => WindowCardConfig a -> XConfig l -> XConfig l
 withFloatingWindowCards cardConfig conf =
@@ -46,7 +49,10 @@ withFloatingWindowCards cardConfig conf =
 syncFloatingCards :: WindowCardConfig a -> X ()
 syncFloatingCards cardConfig@WindowCardConfig {barSize, cardCornerRadius} = withWindowSet $ \ws -> do
   old <- XS.get
-  let look = RailStyle barSize cardCornerRadius
+  grip <- case resizeGripStyle (style old) of
+    Just existing -> pure existing
+    Nothing -> GripStyle (buttonStripHeight cardConfig + 4) <$> withDisplay (\d -> stringToPixel d "#777777")
+  let look = RailStyle barSize cardCornerRadius (Just grip)
       floats =
         [ (w, bounds, scaleRationalRect bounds rect)
           | barSize > 0,
@@ -84,6 +90,24 @@ cardPlacement look bounds client@(Rectangle x _ w h)
   where
     rail = railRectangle look client
 
+-- Grip geometry is rail-local and leaves the button strip's hit area alone.
+resizeGrip :: FloatingCards -> Window -> Maybe (Rectangle, Pixel)
+resizeGrip cards client = do
+  GripStyle minTop color <- resizeGripStyle (style cards)
+  CardPlacement (Rectangle _ _ width height) _ <- Map.lookup client (placements cards)
+  let gripHeight = 18
+  guard (width >= 12 && height >= fi minTop + gripHeight)
+  pure (Rectangle 0 (fi (height - gripHeight)) width gripHeight, color)
+
+paintGrip :: Display -> Window -> (Rectangle, Pixel) -> IO ()
+paintGrip d rail (Rectangle _ top width _, color) = do
+  gc <- createGC d rail
+  setForeground d gc color
+  let left = fi (width `div` 2) - 5
+  forM_ [0, 4, 8] $ \offset ->
+    drawLine d rail gc left (top + 3 + offset) (left + 10 - offset) (top + 13)
+  freeGC d gc
+
 -- Reconcile both normal refreshes and gestures through the same renderer.
 -- Only the latter have a client rectangle to apply: core has done it on refresh.
 applyPlacements :: Bool -> Maybe (Window, Rectangle, Rectangle) -> FloatingCards -> FloatingCards -> X ()
@@ -110,13 +134,19 @@ applyPlacements restack clientChange old next = withDisplay $ \d -> do
           | (w, DecorationWindow rail) <- Bimap.toList (floatingRails cards),
             Just (CardPlacement _ size) <- [Map.lookup w (placements cards)]
         ]
-      RailStyle width radius = style next
+      RailStyle {railWidth = width, cornerRadius = radius} = style next
   shapes <- if targets old /= targets next
     then do
       clearCardShapes (floatingShapes old) [w | (w, _) <- rails, isJust (before w), isNothing (after w)]
       syncCardShapes radius (fi width) (targets next) (floatingShapes old)
     else pure (floatingShapes old)
-  io $ forM_ rails $ \(w, DecorationWindow rail) -> when (newlyVisible w) $ mapWindow d rail
+  io $ forM_ rails $ \(w, DecorationWindow rail) -> do
+    when (newlyVisible w) $ mapWindow d rail
+    let previousGrip = resizeGrip old w
+        nextGrip = resizeGrip next w
+    when (isJust (after w) && previousGrip /= nextGrip) $ do
+      forM_ previousGrip $ \(Rectangle x y width height, _) -> clearArea d rail x y width height False
+      forM_ nextGrip $ paintGrip d rail
   XS.put next {floatingShapes = shapes}
 
 configureRectangle :: Display -> Window -> Rectangle -> Rectangle -> IO ()
@@ -139,10 +169,18 @@ handleFloatingCards cardConfig@WindowCardConfig {barSize, cardCornerRadius} even
       disposeCards shapes (Bimap.toList rails)
       XS.put (initialValue :: FloatingCards)
       pure (All True)
-    ButtonEvent {ev_window = rail, ev_event_type = eventType, ev_button = button}
-      | eventType == buttonPress, Just _ <- Bimap.lookupR (DecorationWindow rail) rails -> do
-          when (button == button1) dispatch
+    ButtonEvent {ev_window = rail, ev_event_type = eventType, ev_button = button, ev_x, ev_y}
+      | eventType == buttonPress, Just w <- Bimap.lookupR (DecorationWindow rail) rails -> do
+          when (button == button1) $ case resizeGrip state w of
+            Just (grip, _) | pointWithin (fi ev_x) (fi ev_y) grip ->
+              focus w >> dragFloatingCard (Resize LeftEdge) (const (pure ())) w
+            _ -> dispatch
           pure (All False)
+    ExposeEvent {ev_window = rail, ev_count = 0}
+      | Just w <- Bimap.lookupR (DecorationWindow rail) rails -> do
+          dispatch
+          withDisplay $ \d -> io $ forM_ (resizeGrip state w) $ paintGrip d rail
+          pure (All True)
     PropertyEvent {} -> pure (All True) -- Client properties do not affect the floating controls.
     _ -> do
       checked <- handleShapeTimer cardCornerRadius (fi barSize) shapes event
@@ -153,11 +191,12 @@ handleFloatingCards cardConfig@WindowCardConfig {barSize, cardCornerRadius} even
   where
     dragCard w _ _ = focus w >> mouseMoveFloatingCard w
 
-data Gesture = Move | Resize
+data ResizeEdge = LeftEdge | RightEdge deriving (Eq)
+data Gesture = Move | Resize ResizeEdge
 
 mouseMoveFloatingCard, mouseResizeFloatingCard :: Window -> X ()
 mouseMoveFloatingCard = dragFloatingCard Move mouseMoveWindow
-mouseResizeFloatingCard = dragFloatingCard Resize mouseResizeWindow
+mouseResizeFloatingCard = dragFloatingCard (Resize RightEdge) mouseResizeWindow
 
 -- A gesture updates W.floating and paints just that geometry, without a full
 -- layout refresh. Resizes use pointer deltas and retain the client's size hints.
@@ -169,7 +208,7 @@ dragFloatingCard gesture fallback client = do
       border <- asks (borderWidth . config)
       adjust <- case gesture of
         Move -> pure id
-        Resize -> applySizeHints (fi border) <$> io (getWMNormalHints d client)
+        Resize _ -> applySizeHints (fi border) <$> io (getWMNormalHints d client)
       press <- asks currentEvent
       (px, py) <- case press of
         Just ButtonEvent {ev_x_root, ev_y_root} -> pure (ev_x_root, ev_y_root)
@@ -184,8 +223,12 @@ dragFloatingCard gesture fallback client = do
                 outsideBorder n = max (2 * border + 1) n
                 proposed = case gesture of
                   Move -> start {rect_x = x + dx, rect_y = y + dy}
-                  Resize -> let (width, height) = adjust (grow w dx, grow h dy)
-                             in Rectangle x y (outsideBorder width) (outsideBorder height)
+                  Resize edge ->
+                    let fromLeft = edge == LeftEdge
+                        (adjustedWidth, height) = adjust (grow w (if fromLeft then -dx else dx), grow h dy)
+                        width = outsideBorder adjustedWidth
+                        left = if fromLeft then x + fi w - fi width else x
+                     in Rectangle left y width (outsideBorder height)
             applyGesture client (W.screen screen) border proposed
       mouseDragFromRoot update $ do
         release <- asks currentEvent

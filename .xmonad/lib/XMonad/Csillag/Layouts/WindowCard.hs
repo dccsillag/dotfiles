@@ -19,6 +19,7 @@ module XMonad.Csillag.Layouts.WindowCard
     handleRailEvent,
     mouseDragFromRoot,
     redrawWindow,
+    buttonStripHeight,
   )
 where
 
@@ -247,7 +248,12 @@ redrawWindow c@WindowCardConfig {barSize, barButtons, buttonSize, buttonSizeIncr
       freeGC d gc
       freePixmap d canvas
   where
-    height = snd (buttonPosition c (length barButtons - 1)) + buttonSize + buttonSizeIncrease
+    height = buttonStripHeight c
+
+buttonStripHeight :: WindowCardConfig a -> Int
+buttonStripHeight c@WindowCardConfig {barButtons, buttonSize, buttonSizeIncrease}
+  | null barButtons = 0
+  | otherwise = snd (buttonPosition c (length barButtons - 1)) + buttonSize + buttonSizeIncrease
 
 buttonPosition :: WindowCardConfig a -> Int -> (Int, Int)
 buttonPosition WindowCardConfig {barSize, buttonSize, buttonSpacing} i =
