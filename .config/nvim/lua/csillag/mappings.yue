@@ -217,6 +217,7 @@ applyKeymaps myKeymaps
                 vim.cmd "echoerr 'No such file: #{filename}'"
                 return
             vim.cmd "silent exec '!nohup zathura #{filename} > /dev/null 2>&1 &'"
+        'A': -> vim.cmd "silent exec '!nohup llmbox . > /dev/null 2>&1 &'"
 
         '.': vimcmd 'nohl' -- :nohl
 

@@ -35,6 +35,11 @@ browserSpawnPrivate = "brave --new-window --incognito"
 browserOpen :: String -> String
 browserOpen url = "brave --new-window '" ++ url ++ "'"
 
+-- AI Agent
+
+agentSpawn :: String
+agentSpawn = "llmbox"
+
 -- Camera Viewer
 
 camviewSpawn :: String

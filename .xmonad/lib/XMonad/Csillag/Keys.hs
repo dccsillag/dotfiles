@@ -69,6 +69,7 @@ myKeys =
       ("M-n M-v", addName "Spawn an editor" $ spawn texteditorSpawn),
       ("M-n M-b", addName "Spawn a browser" $ spawn browserSpawn),
       ("M-n M-S-b", addName "Spawn a private browser" $ spawn browserSpawnPrivate),
+      ("M-n M-a", addName "Spawn an AI agent" $ spawn agentSpawn),
       ("M-n M-c", addName "Spawn a camera view" $ spawn camviewSpawn),
       ("M-n M-w", addName "Spawn a notebook" $ spawn "rnote"),
       ("M-n M-r", addName "Spawn a calculator" $ spawn calculatorSpawn),    -- TODO make floating
