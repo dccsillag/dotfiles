@@ -7,8 +7,9 @@ import Data.Bimap (Bimap)
 import qualified Data.Bimap as Bimap
 import Data.Bits (bit)
 import Data.IORef (newIORef, readIORef, writeIORef)
+import Data.List (find)
 import qualified Data.Map.Strict as Map
-import Data.Maybe (catMaybes, isNothing)
+import Data.Maybe (catMaybes, isJust, isNothing)
 import Data.Monoid (All (..))
 import System.IO.Error (tryIOError)
 import XMonad
@@ -46,9 +47,8 @@ syncFloatingCards cardConfig@WindowCardConfig {barSize, cardCornerRadius} = with
     case either (const Nothing) (cardGeometry barSize screen) attrs of
       Nothing -> pure Nothing
       Just geometry -> do
-        transient <- io $ getTransientForHint d w
-        fullscreen <- runQuery isFullscreen w
-        pure $ if isNothing transient && not fullscreen then Just (w, geometry) else Nothing
+        eligible <- eligibleForCard d w
+        pure $ if eligible then Just (w, geometry) else Nothing
 
   rails <- syncRails cardConfig shapes oldRails [(w, rect) | (w, (rect, _)) <- desired]
   let placements = [(w, rail, rect, size) | (w, (rect, size)) <- desired, Just rail <- [Bimap.lookup w rails]]
@@ -79,6 +79,12 @@ cardGeometry barSize screen attrs = do
   -- Don't move the client or spill the rail onto a neighbouring monitor.
   guard $ left >= fi (rect_x screen) && wa_x attrs <= fi (rect_x screen) + fi (rect_width screen)
   pure (Rectangle (fi left) (fi top) (fi barSize) (fi (height + 2 * border)), (fi width, fi height))
+
+eligibleForCard :: Display -> Window -> X Bool
+eligibleForCard d w = do
+  transient <- io $ getTransientForHint d w
+  fullscreen <- runQuery isFullscreen w
+  pure $ isNothing transient && not fullscreen
 
 handleFloatingCards :: ButtonAction a => WindowCardConfig a -> Event -> X All
 handleFloatingCards cardConfig@WindowCardConfig {barSize, cardCornerRadius} event = do
@@ -147,8 +153,33 @@ mouseMoveFloatingCard client = do
               -- XMonad can coalesce the last motion before release.
               Just ButtonEvent {ev_event_type = t, ev_x_root = x, ev_y_root = y} | t == buttonRelease -> movePair (fi x) (fi y)
               _ -> pure ()
-            float client)
+            commitFloatingDrag client rail (fi (wa_width railAttrs)))
   where
     stillVisible = withWindowSet $ \ws -> do
       let visibleTags = map (W.tag . W.workspace) (W.screens ws)
       pure $ Map.member client (W.floating ws) && maybe False (`elem` visibleTags) (W.findTag client ws)
+
+-- Save the position without touching the X11 windows when the drag has
+-- already put both in place. Only a drop that needs reconciliation refreshes.
+commitFloatingDrag :: Window -> DecorationWindow -> Int -> X ()
+commitFloatingDrag client rail barSize = do
+  (target, rect) <- floatLocation client
+  origin <- withWindowSet $ \ws -> pure $ do
+    tag <- W.findTag client ws
+    find ((== tag) . W.tag . W.workspace) (W.screens ws)
+  FloatingCards rails _ _ <- XS.get
+  saveOnly <- case origin of
+    Just screen | W.screen screen == target, Bimap.lookup client rails == Just rail ->
+      withDisplay $ \d -> do
+        let bounds = screenRect (W.screenDetail screen)
+        attrs <- io $ tryIOError (getWindowAttributes d client)
+        case attrs of
+          Right a | isJust (cardGeometry barSize bounds a),
+                    clientBounds a == scaleRationalRect bounds rect -> eligibleForCard d client
+          _ -> pure False
+    _ -> pure False
+  if saveOnly then modifyWindowSet (W.float client rect) else float client
+  where
+    clientBounds a =
+      let border = 2 * wa_border_width a
+       in Rectangle (fi (wa_x a)) (fi (wa_y a)) (fi (wa_width a + border)) (fi (wa_height a + border))
