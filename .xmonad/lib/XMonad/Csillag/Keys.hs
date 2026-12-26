@@ -26,7 +26,7 @@ import XMonad.Actions.TiledWindowDragging
 import XMonad.Actions.Warp
 import XMonad.Csillag.Consts
 import XMonad.Csillag.Externals
-import XMonad.Csillag.Layouts.FloatingWindowCard (mouseMoveFloatingCard)
+import XMonad.Csillag.Layouts.FloatingWindowCard (mouseMoveFloatingCard, mouseResizeFloatingCard)
 import XMonad.Csillag.Scratchpads
 import XMonad.Csillag.Layouts.TreeLayout
 import XMonad.Hooks.ManageDocks
@@ -171,7 +171,7 @@ myMouse config =
     ]
   where
     translateFloatingWindow w = focus w >> mouseMoveFloatingCard w >> windows W.shiftMaster
-    resizeFloatingWindow w = focus w >> mouseResizeWindow w >> windows W.shiftMaster
+    resizeFloatingWindow w = focus w >> mouseResizeFloatingCard w >> windows W.shiftMaster
     floatTiledWindow w = windows $ W.float w (W.RationalRect (1 / 3) (1 / 3) (1 / 3) (1 / 3))
     considerFloat whenFloat whenTiled w = do
       isFloat <- withWindowSet $ \ws -> return $ M.member w $ W.floating ws

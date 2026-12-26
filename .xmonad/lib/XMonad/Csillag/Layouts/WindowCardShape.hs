@@ -47,7 +47,7 @@ syncCardShapes radius railWidth targets (ShapeState old pendingCheck) = do
         let previous = Map.lookup client old
         applied <- if previous == Just target
           then return True
-          else io $ markCardShape d marker radius rail client railWidth width height
+          else io $ markCardShape d marker radius rail client railWidth width height previous
         unless applied $ when (previous /= Nothing) $ io $ clearCardShape d marker rail client
         return $ if applied then Just (client, target) else Nothing
       let active = Map.fromList (catMaybes updates)
@@ -100,8 +100,8 @@ unsorted = 0
 
 -- The marker tells Picom not to re-round either half. Its value is the rail XID
 -- so that cleanup on one screen cannot undo a card already placed on another.
-markCardShape :: Display -> Atom -> Int -> Window -> Window -> Dimension -> Dimension -> Dimension -> IO Bool
-markCardShape d marker requested rail client railWidth clientWidth height =
+markCardShape :: Display -> Atom -> Int -> Window -> Window -> Dimension -> Dimension -> Dimension -> Maybe CardShape -> IO Bool
+markCardShape d marker requested rail client railWidth clientWidth height previous =
   case cardRadius requested railWidth clientWidth height of
     Nothing -> pure False
     Just radius -> do
@@ -110,7 +110,12 @@ markCardShape d marker requested rail client railWidth clientWidth height =
         Just [_] -> pure True
         _ -> hasDefaultShape d client
       when canShape $ do
-        setCardShape d rail True radius railWidth height
+        let unchangedRail = case previous of
+              Just (CardShape oldRail (oldWidth, oldHeight)) ->
+                owner == Just [fromIntegral rail] && oldRail == rail && oldHeight == height
+                  && cardRadius requested railWidth oldWidth oldHeight == Just radius
+              Nothing -> False
+        unless unchangedRail $ setCardShape d rail True radius railWidth height
         setCardShape d client False radius clientWidth height
         when (owner /= Just [fromIntegral rail]) $ do
           changeProperty32 d rail marker cARDINAL propModeReplace [fromIntegral rail]

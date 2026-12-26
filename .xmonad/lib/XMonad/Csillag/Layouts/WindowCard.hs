@@ -180,7 +180,7 @@ handleRailEvent :: (ButtonAction a) => WindowCardConfig a -> (Window -> [Bool]) 
 handleRailEvent c buttonsFor dragCard windowmap current_window event
   | PropertyEvent {ev_window = w} <- event,
     Just w' <- M.lookup w windowmap = redraw w Nothing w'
-  | ExposeEvent {ev_window = w} <- event,
+  | ExposeEvent {ev_window = w, ev_count = 0} <- event,
     Just w' <- M.lookupR (DecorationWindow w) windowmap = redraw w' Nothing (DecorationWindow w)
   | ButtonEvent {ev_window = w', ev_event_type = et, ev_x = ex, ev_y = ey} <- event,
     et == buttonPress,
@@ -229,27 +229,29 @@ mouseDragFromRoot onMotion onRelease = do
       _ -> pure ()) onRelease
 
 redrawWindow :: WindowCardConfig a -> [Bool] -> Bool -> Maybe (CInt, CInt) -> DecorationWindow -> X ()
-redrawWindow c@WindowCardConfig {buttonSize, buttonSizeIncrease, barColor, iconColor, inactiveButtonColor} enabled is_current pointer (DecorationWindow w) = do
-  d <- asks display
-  gc <- io $ createGC d w
-  io $ setGraphicsExposures d gc False
-
-  colorBar <- stringToPixel d barColor
-
-  forM_ (enabledButtons c enabled) \(i, BarButton color hoverColor icon _) -> do
-    let (left, top) = buttonPosition c i
-        x = fi left
-        y = fi top
-        is_focused = maybe False (buttonHit c i) pointer
-
-    io $ setForeground d gc colorBar
-    io $ fillRectangle d w gc (x - fi buttonSizeIncrease) (y - fi buttonSizeIncrease) (fi buttonSize + 2 * fi buttonSizeIncrease) (fi buttonSize + 2 * fi buttonSizeIncrease)
-
-    if is_focused
-      then drawCircle w gc (x - fi buttonSizeIncrease) (y - fi buttonSizeIncrease) (fi buttonSize + 2 * fi buttonSizeIncrease) barColor hoverColor (Just (iconColor, icon))
-      else drawCircle w gc x y (fi buttonSize) barColor (if is_current then color else inactiveButtonColor) Nothing
-
-  io $ freeGC d gc
+redrawWindow c@WindowCardConfig {barSize, barButtons, buttonSize, buttonSizeIncrease, barColor, iconColor, inactiveButtonColor} enabled is_current pointer (DecorationWindow w) =
+  when (barSize > 0 && buttonSize > 0 && not (null barButtons) && height > 0) $ withDisplay $ \d -> do
+    let width = fi barSize
+    canvas <- io $ createPixmap d w width (fi height) (defaultDepth d (defaultScreen d))
+    gc <- io $ createGC d canvas
+    colorBar <- stringToPixel d barColor
+    io $ do
+      setGraphicsExposures d gc False
+      setForeground d gc colorBar
+      fillRectangle d canvas gc 0 0 width (fi height)
+    forM_ (enabledButtons c enabled) \(i, BarButton color hoverColor icon _) -> do
+      let (left, top) = buttonPosition c i
+          x = fi left
+          y = fi top
+      if maybe False (buttonHit c i) pointer
+        then drawCircle canvas gc (x - fi buttonSizeIncrease) (y - fi buttonSizeIncrease) (fi buttonSize + 2 * fi buttonSizeIncrease) barColor hoverColor (Just (iconColor, icon))
+        else drawCircle canvas gc x y (fi buttonSize) barColor (if is_current then color else inactiveButtonColor) Nothing
+    io $ do
+      copyArea d canvas w gc 0 0 width (fi height) 0 0
+      freeGC d gc
+      freePixmap d canvas
+  where
+    height = snd (buttonPosition c (length barButtons - 1)) + buttonSize + buttonSizeIncrease
 
 buttonPosition :: WindowCardConfig a -> Int -> (Int, Int)
 buttonPosition WindowCardConfig {barSize, buttonSize, buttonSpacing} i =
