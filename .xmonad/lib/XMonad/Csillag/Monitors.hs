@@ -13,11 +13,12 @@ import Data.Maybe (fromMaybe, isJust, isNothing)
 import qualified Data.Set as Set
 import Foreign.C.Types (CInt(..), CULong(..))
 import Foreign.Marshal.Alloc (alloca)
-import Foreign.Marshal.Utils (with)
+import Foreign.Marshal.Array (withArrayLen)
 import Foreign.Ptr (Ptr, nullPtr)
 import Foreign.Storable (peek)
 import Graphics.X11.Xrandr
 import XMonad
+import XMonad.Csillag.Layouts.WindowCardShape (roundedRectRows)
 import XMonad.Hooks.Rescreen
 import qualified XMonad.StackSet as W
 import qualified XMonad.Util.ExtensibleState as XS
@@ -103,7 +104,7 @@ flashScreen color = withDisplay $ \d -> do
   rect@(Rectangle _ _ w h) <- gets (screenRect . W.screenDetail . W.current . windowset)
   let thickness = 8
       inset = fromIntegral thickness
-      hole = Rectangle inset inset (w - 2 * thickness) (h - 2 * thickness)
+      hole = roundedRectRows 12 (w - 2 * thickness) (h - 2 * thickness)
   -- Without SHAPE the overlay would obscure the entire screen.
   supported <- io $ alloca $ \event -> alloca $ \err -> shapeQueryExtension d event err
   when (supported /= 0 && min w h > 2 * thickness) $ do
@@ -115,9 +116,9 @@ flashScreen color = withDisplay $ \d -> do
       setClassHint d frame $ ClassHint "xmonad-screen-flash" "xmonad"
       changeProperty32 d frame shadow cARDINAL propModeReplace [0]
       -- Subtract the center from ShapeBounding, then set ShapeInput to empty.
-      with hole $ \r -> shapeRectangles d frame 0 0 0 r 1 3 0
+      withArrayLen hole $ \n rows -> shapeRectangles d frame 0 inset inset rows (fromIntegral n) 3 0
       shapeRectangles d frame 2 0 0 nullPtr 0 0 0
-    timer <- startTimer 0.2
+    timer <- startTimer 0.4
     XS.modify (\s -> s { screenFlash = Just (timer, frame) })
     showWindow frame
 

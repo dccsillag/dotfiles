@@ -8,6 +8,7 @@ module XMonad.Csillag.Layouts.WindowCardShape
     syncCardShapes,
     handleShapeTimer,
     clearCardShapes,
+    roundedRectRows,
   )
 where
 
@@ -167,6 +168,13 @@ hasDefaultShape d w =
           bounding <- peek bs
           clip <- peek cs
           pure (bounding == 0 && clip == 0)
+
+-- Mirror the left inset on the right for a standalone rounded rectangle.
+roundedRectRows :: Int -> Dimension -> Dimension -> [Rectangle]
+roundedRectRows radius w h =
+  [Rectangle x y (width - fromIntegral x) height
+  | Rectangle x y width height <- cornerRows True r (fromIntegral w) (fromIntegral h)]
+  where r = min radius (fromIntegral (min w h `div` 2))
 
 -- Pixel-center sampling of a quarter circle. Only the outer edge is inset;
 -- every row reaches the seam. X Shape masks have hard (not antialiased) edges.
