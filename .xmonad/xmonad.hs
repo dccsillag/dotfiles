@@ -34,7 +34,7 @@ import XMonad.Csillag.Keys
 import XMonad.Csillag.Layouts.FloatingWindowCard (placeFloatingCard, withFloatingWindowCards)
 import XMonad.Csillag.Layouts.TreeLayout
 import XMonad.Csillag.Layouts.WindowCard
-import XMonad.Csillag.Monitors (withMonitors)
+import XMonad.Csillag.Monitors (withMonitors, flashScreen)
 import XMonad.Csillag.Scratchpads
 import XMonad.Hooks.EwmhDesktops
 import XMonad.Hooks.InsertPosition
@@ -76,8 +76,9 @@ startup = do
 
 refreshDesktop :: X ()
 refreshDesktop = do
-  spawn "eww reload"
+  -- spawn "eww reload"
   spawn "background-setter set"
+  flashScreen uiPrimaryBgColor -- TODO wait 0.5s before flashing?
 
 -- Center new floats on their parent, previous focus, or monitor, in that order.
 placeNewFloat :: ManageHook
