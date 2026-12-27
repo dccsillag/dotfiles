@@ -301,7 +301,7 @@ rescreenWorkspaces layout old live ws = do
   screens <- NE.nonEmpty $ sortOn W.screen (kept ++ fresh)
   let focused = fromMaybe (NE.head screens) $ find ((== W.currentTag ws) . W.tag . W.workspace) screens
       others = filter ((/= W.screen focused) . W.screen) (NE.toList screens)
-      hidden = map W.workspace parked ++ W.hidden ws
+      hidden = filter (isJust . W.stack) (map W.workspace parked) ++ W.hidden ws
   pure (ids, ws { W.current = focused, W.visible = others, W.hidden = hidden })
   where
     (parked, matches) = matchScreens old ws live
