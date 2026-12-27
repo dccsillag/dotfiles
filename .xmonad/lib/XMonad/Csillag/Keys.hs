@@ -101,7 +101,10 @@ myKeyGroups =
       ("M-3", addName "Focus on 3rd screen" $ goToScreen 2),
       ("M-S-1", addName "Send window to 1st screen" $ sendToScreen 0),
       ("M-S-2", addName "Send window to 2nd screen" $ sendToScreen 1),
-      ("M-S-3", addName "Send window to 4rd screen" $ sendToScreen 2)
+      ("M-S-3", addName "Send window to 3rd screen" $ sendToScreen 2),
+      ("M-C-1", addName "Toggle to full screen on 1st screen" $ sendToScreen 0 >> withFocused toggleFullFloat),
+      ("M-C-2", addName "Toggle to full screen on 2nd screen" $ sendToScreen 1 >> withFocused toggleFullFloat),
+      ("M-C-3", addName "Toggle to full screen on 3rd screen" $ sendToScreen 2 >> withFocused toggleFullFloat)
       ]),
       ("Workspaces",
       [ ("M-w M-r", addName "Rename workspace" $ rofi "Rename to" Nothing "new workspace name" [] ?+ renameWorkspaceByName),
