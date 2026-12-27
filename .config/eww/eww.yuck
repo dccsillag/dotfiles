@@ -102,7 +102,7 @@
                 "${jq(openai-usage, '.seven_day.remaining_percent')}%"
                 ; (sensor :label " " :value {100-openai-usage-7d} :postfix "%" :threshold-light 25 :threshold-med 50 :threshold-heavy 85)
                 (box :class "ai-usage-sublabel" "7d")
-                (box :class "ai-reset" {min(jq(openai-usage, '.five_hour.remaining_percent'), jq(openai-usage, '.seven_day.remaining_percent')) < 35 ? "(Next reset in ${jq(openai-usage, '.reset_in', 'r')}.)" : ""})
+                (box :class "ai-reset" {min(jq(openai-usage, '.five_hour.remaining_percent'), jq(openai-usage, '.seven_day.remaining_percent')) < 35 ? "(Next reset in ~${jq(openai-usage, '.reset_in', 'r')}.)" : ""})
                 )
            )
 (defpoll openai-usage
