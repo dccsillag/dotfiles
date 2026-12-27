@@ -44,7 +44,6 @@ import XMonad.Hooks.Place
 import XMonad.Hooks.ServerMode (serverModeEventHookF)
 import XMonad.Util.Cursor
 import qualified XMonad.Util.Hacks as Hacks
-import XMonad.Util.NamedActions
 import XMonad.Util.NamedScratchpad
 import qualified XMonad.Util.Rectangle as R
 import XMonad.Util.XUtils (fi)
@@ -129,38 +128,37 @@ myXMonadConfig = do
       ewmh $
         Hacks.javaHack $
           withNavigation2DConfig myNavigation2DConfig $
-            addDescrKeys' ((mod1Mask, xK_F1), \x -> writeFile "/tmp/xmonad-help.txt" (unlines $ showKm x) >> spawn (termRun "less /tmp/xmonad-help.txt")) myKeys $
-              withMonitors refreshDesktop $
-                docks $
-                  withFloatingWindowCards floatingWindowCardConfig $ def
-                    { terminal = termSpawn,
-                      modMask = mod4Mask, -- Super key
-                      focusFollowsMouse = False,
-                      normalBorderColor = "#282C33", -- "#cccccc"
-                      focusedBorderColor = "#DDDDDD",
-                      borderWidth = 0,
-                      workspaces = wkss,
-                      manageHook =
-                          namedScratchpadManageHook myScratchpads -- Manage scratchpads
-                          <+> placeNewFloat
-                          <+> composeAll
-                            [ className =? "feh" --> doFloat, -- Float `feh` windows
-                              className =? "Sxiv" --> doFloat, -- Float `sxiv` windows
-                              title =? "KDE Connect Daemon" --> doFullFloat, -- Full float KDEConnect pointer
-                              className =? "Florence" --> doFloat, -- Float `florence` windows
-                              className =? "Xmessage" --> doFloat -- Float `xmessage` windows
-                            ]
-                          <+> manageHook def, -- The default
-                      layoutHook = {- desktopBackground () $ -} avoidStruts $ boringWindows $ normalLayout ||| fullLayout,
-                      handleEventHook =
-                        serverModeEventHookF "XMONAD_COMMAND" (flip whenJust commandHandler . decode . fromString)
-                          <+> handleTimerEvent
-                          <+> Hacks.windowedFullscreenFixEventHook
-                          <+> Hacks.fixSteamFlicker,
-                      startupHook = startup, -- (on startup)
-                      keys = const Map.empty,
-                      mouseBindings = myMouse
-                    }
+            withMonitors refreshDesktop $
+              docks $
+                withFloatingWindowCards floatingWindowCardConfig $ def
+                  { terminal = termSpawn,
+                    modMask = mod4Mask, -- Super key
+                    focusFollowsMouse = False,
+                    normalBorderColor = "#282C33", -- "#cccccc"
+                    focusedBorderColor = "#DDDDDD",
+                    borderWidth = 0,
+                    workspaces = wkss,
+                    manageHook =
+                        namedScratchpadManageHook myScratchpads -- Manage scratchpads
+                        <+> placeNewFloat
+                        <+> composeAll
+                          [ className =? "feh" --> doFloat, -- Float `feh` windows
+                            className =? "Sxiv" --> doFloat, -- Float `sxiv` windows
+                            title =? "KDE Connect Daemon" --> doFullFloat, -- Full float KDEConnect pointer
+                            className =? "Florence" --> doFloat, -- Float `florence` windows
+                            className =? "Xmessage" --> doFloat -- Float `xmessage` windows
+                          ]
+                        <+> manageHook def, -- The default
+                    layoutHook = {- desktopBackground () $ -} avoidStruts $ boringWindows $ normalLayout ||| fullLayout,
+                    handleEventHook =
+                      serverModeEventHookF "XMONAD_COMMAND" (flip whenJust commandHandler . decode . fromString)
+                        <+> handleTimerEvent
+                        <+> Hacks.windowedFullscreenFixEventHook
+                        <+> Hacks.fixSteamFlicker,
+                    startupHook = startup, -- (on startup)
+                    keys = myKeys,
+                    mouseBindings = myMouse
+                  }
 
 normalLayout = {- desktopBackground (Just "/home/daniel/static/backgrounds/landscapes/golden-landscape.jpg") $ -} windowCard windowCardConfig $ draggingVisualizer $ maximize $ spacing' treeLayout
     where

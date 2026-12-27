@@ -11,13 +11,15 @@ module XMonad.Csillag.Keys
 where
 
 import Control.Concurrent
+import Control.Exception (finally)
 import Control.Monad
 import Data.Char (isDigit, toLower)
-import Data.List (isPrefixOf, stripPrefix)
+import Data.List (intercalate, isPrefixOf, stripPrefix)
 import qualified Data.Map as M
 import Data.Maybe (catMaybes)
 import System.Directory (listDirectory)
 import System.Exit
+import System.IO (hClose, hPutStr)
 import XMonad hiding (config, keys)
 import XMonad.Actions.CopyWindow
 import XMonad.Actions.DynamicWorkspaces
@@ -41,17 +43,21 @@ import XMonad.Prompt.Pass
 import XMonad.Prompt.Ssh
 import qualified XMonad.StackSet as W
 import XMonad.Util.EZConfig
-import XMonad.Util.NamedActions
 import XMonad.Util.NamedScratchpad
 import XMonad.Util.Run
 import XMonad.Util.WindowProperties
 import XMonad.Util.Dmenu
 
-myKeys =
-  flip
-    mkNamedKeymap
+myKeys :: XConfig l -> M.Map (KeyMask, KeySym) (X ())
+myKeys config = mkKeymap config [(shortcut, action) | (shortcut, (_, action)) <- myKeyBindings]
+
+-- Keep the original sequences for the shortcut viewer, before EZConfig
+-- turns multi-key sequences into submaps.
+myKeyBindings :: [(String, (String, X ()))]
+myKeyBindings =
     -- Core:
-    [ ("M-r", addName "Restart XMonad" $ spawn "xmonad --restart"),
+    [ ("M-S-/", addName "Show keybindings" showKeybindings),
+      ("M-r", addName "Restart XMonad" $ spawn "xmonad --restart"),
       ("M-S-9", addName "Kill the compositor" $ spawn compositorKill),
       ("M-S-0", addName "Start the compositor" $ spawn compositorSpawn),
       -- ("M-<Space>", addName "Change keyboard" changeKeyboard),
@@ -160,6 +166,42 @@ myKeys =
       ("M-C-v", addName "Play test sound" $ spawnVolumeOSD >> spawn ("paplay " ++ volumeChangeSound)),
       ("M-/", addName "Play/pause player" $ spawn "playerctl play-pause")
     ]
+  where
+    addName = (,)
+
+showKeybindings :: X ()
+showKeybindings = do
+  input <- spawnPipeWithUtf8Encoding "rofi -dmenu -i -markup-rows -p 'XMonad keys' >/dev/null"
+  io $ hPutStr input (unlines rows) `finally` hClose input
+  where
+    entries = [(prettyShortcut shortcut, description) | (shortcut, (description, _)) <- myKeyBindings]
+    width = maximum (0 : map (length . fst) entries)
+    rows =
+      [ "<tt><b>" ++ escapeMarkup shortcut
+          ++ replicate (width - length shortcut + 3) '\x00a0'
+          ++ "</b></tt>" ++ escapeMarkup description
+      | (shortcut, description) <- entries
+      ]
+
+prettyShortcut :: String -> String
+prettyShortcut = intercalate " → " . map prettyChord . words
+  where
+    prettyChord "S-/" = "?" -- Shift+/ on the US layout
+    prettyChord chord
+      | Just key <- stripPrefix "M-" chord = "Super+" ++ prettyChord key
+      | Just key <- stripPrefix "M4-" chord = "Super+" ++ prettyChord key
+      | Just key <- stripPrefix "M1-" chord = "Alt+" ++ prettyChord key
+      | Just key <- stripPrefix "C-" chord = "Ctrl+" ++ prettyChord key
+      | Just key <- stripPrefix "S-" chord = "Shift+" ++ prettyChord key
+      | '<':key <- chord, '>':name <- reverse key = reverse name
+      | otherwise = chord
+
+escapeMarkup :: String -> String
+escapeMarkup = concatMap $ \case
+  '&' -> "&amp;"
+  '<' -> "&lt;"
+  '>' -> "&gt;"
+  c -> [c]
 
 myMouse config =
   M.fromList
