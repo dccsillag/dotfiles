@@ -49,29 +49,32 @@ import XMonad.Util.WindowProperties
 import XMonad.Util.Dmenu
 
 myKeys :: XConfig l -> M.Map (KeyMask, KeySym) (X ())
-myKeys config = mkKeymap config [(shortcut, action) | (shortcut, (_, action)) <- myKeyBindings]
+myKeys config = mkKeymap config
+  [(shortcut, action) | (_, bindings) <- myKeyGroups, (shortcut, (_, action)) <- bindings]
 
--- Keep the original sequences for the shortcut viewer, before EZConfig
+-- Keep the sections and original sequences for the viewer, before EZConfig
 -- turns multi-key sequences into submaps.
-myKeyBindings :: [(String, (String, X ()))]
-myKeyBindings =
-    -- Core:
-    [ ("M-S-/", addName "Show keybindings" showKeybindings),
+myKeyGroups :: [(String, [(String, (String, X ()))])]
+myKeyGroups =
+    [ ("Core",
+      [ ("M-S-/", addName "Show keybindings" showKeybindings),
       ("M-r", addName "Restart XMonad" $ spawn "xmonad --restart"),
       ("M-S-9", addName "Kill the compositor" $ spawn compositorKill),
-      ("M-S-0", addName "Start the compositor" $ spawn compositorSpawn),
-      -- ("M-<Space>", addName "Change keyboard" changeKeyboard),
-      -- Directional keys
-      ("M-h", addName "Focus window to the left" $ localWindowGo L),
+      ("M-S-0", addName "Start the compositor" $ spawn compositorSpawn)
+      -- , ("M-<Space>", addName "Change keyboard" changeKeyboard)
+      ]),
+      ("Directional Keys",
+      [ ("M-h", addName "Focus window to the left" $ localWindowGo L),
       ("M-j", addName "Focus window below" $ localWindowGo D),
       ("M-k", addName "Focus window above" $ localWindowGo U),
       ("M-l", addName "Focus window to the right" $ localWindowGo R),
       ("M-S-h", addName "Move window to the left" $ windowSwap L False),  -- FIXME
       ("M-S-j", addName "Move window down" $ windowSwap D False),         -- FIXME
       ("M-S-k", addName "Move window up" $ windowSwap U False),           -- FIXME
-      ("M-S-l", addName "Move window to the right" $ windowSwap R False), -- FIXME
-      -- Spawn Stuff
-      ("M-n M-n", addName "Open shell prompt" $ spawn "rofi -show drun -matching fuzzy -show-icons -markup"),
+      ("M-S-l", addName "Move window to the right" $ windowSwap R False) -- FIXME
+      ]),
+      ("Launchers",
+      [ ("M-n M-n", addName "Open shell prompt" $ spawn "rofi -show drun -matching fuzzy -show-icons -markup"),
       ("M-n M-t", addName "Spawn a terminal" $ spawn termSpawn),
       ("M-n M-S-t", addName "Spawn a terminal with SSH" $ spawn "rofi -show ssh -matching fuzzy"),
       ("M-n M-f", addName "Spawn a file manager" $ spawn filemanagerSpawn),
@@ -81,38 +84,44 @@ myKeyBindings =
       ("M-n M-a", addName "Spawn an AI agent" $ spawn agentSpawn),
       ("M-n M-c", addName "Spawn a camera view" $ spawn camviewSpawn),
       ("M-n M-w", addName "Spawn a notebook" $ spawn "rnote"),
-      ("M-n M-r", addName "Spawn a calculator" $ spawn calculatorSpawn),    -- TODO make floating
-      -- Floating Windows
-      ("M-f M-t", addName "Tile floating window" $ withFocused $ windows . W.sink),
-      ("M-f M-s", addName "Float window as a scratchpad" $ withFocused $ windows . flip W.float scratchpadRect),
-      -- Close Windows
-      ("M-x M-x", addName "Close window" kill1),
+      ("M-n M-r", addName "Spawn a calculator" $ spawn calculatorSpawn)    -- TODO make floating
+      ]),
+      ("Floating Windows",
+      [ ("M-f M-t", addName "Tile floating window" $ withFocused $ windows . W.sink),
+      ("M-f M-s", addName "Float window as a scratchpad" $ withFocused $ windows . flip W.float scratchpadRect)
+      ]),
+      ("Close Windows",
+      [ ("M-x M-x", addName "Close window" kill1),
       ("M-x M-d", addName "Close program" kill),
-      ("M-x M-c", addName "Close copy" killCopy),
-      -- Screens (Xinerama)
-      ("M-1", addName "Focus on 1st screen" $ goToScreen 0),
+      ("M-x M-c", addName "Close copy" killCopy)
+      ]),
+      ("Screens (Xinerama)",
+      [ ("M-1", addName "Focus on 1st screen" $ goToScreen 0),
       ("M-2", addName "Focus on 2nd screen" $ goToScreen 1),
       ("M-3", addName "Focus on 3rd screen" $ goToScreen 2),
       ("M-S-1", addName "Send window to 1st screen" $ sendToScreen 0),
       ("M-S-2", addName "Send window to 2nd screen" $ sendToScreen 1),
-      ("M-S-3", addName "Send window to 4rd screen" $ sendToScreen 2),
-      -- Workspaces
-      ("M-w M-r", addName "Rename workspace" $ rofi "Rename to" Nothing "new workspace name" [] ?+ renameWorkspaceByName),
+      ("M-S-3", addName "Send window to 4rd screen" $ sendToScreen 2)
+      ]),
+      ("Workspaces",
+      [ ("M-w M-r", addName "Rename workspace" $ rofi "Rename to" Nothing "new workspace name" [] ?+ renameWorkspaceByName),
       ("M-w M-d", addName "Delete workspace" $ removeEmptyWorkspaceAfter $ atopNextWorkspace (\w -> W.view $ W.tag w)),
       ("M-w M-g", addName "Go to workspace" $ promptWorkspaces "Go to" Nothing ?+ (\x -> addHiddenWorkspace x >> windows (W.view x))),
       ("M-w M-s", addName "Send to workspace" $ promptWorkspaces "Send to" Nothing ?+ (\x -> addHiddenWorkspace x >> windows (W.shift x))),
       ("M-w M-C-g", addName "Send&Go to workspace" $ promptWorkspaces "Send&Go to" Nothing ?+ (\x -> addHiddenWorkspace x >> windows (W.shift x) >> windows (W.view x))),
       ("M-w M-S-c", addName "Send copy to workspace" $ promptWorkspaces "Send copy to" Nothing ?+ (\x -> addHiddenWorkspace x >> windows (copy x))),
       ("M-w M-c", addName "Send&Go copy to workspace" $ promptWorkspaces "Send&Go copy to" Nothing ?+ (\x -> addHiddenWorkspace x >> windows (copy x) >> windows (W.view x))),
-      ("M-6", addName "Switch with last workspace" $ atopNextWorkspace (\w -> W.view $ W.tag w)),
-      -- Layouts & Layout Messages
-      ("M-;", addName "Cycle to next layout" $ sendMessage NextLayout),
+      ("M-6", addName "Switch with last workspace" $ atopNextWorkspace (\w -> W.view $ W.tag w))
+      ]),
+      ("Layouts & Layout Messages",
+      [ ("M-;", addName "Cycle to next layout" $ sendMessage NextLayout),
       ("M-S-;", addName "Toggle true fullscreen" $ withFocused toggleFullFloat),
       ("M-<Return>", addName "Toggle magnifier" $ withFocused $ sendMessage . maximizeRestore),
       ("M-t", addName "Pick or place a window" $ withFocused $ sendMessage . pickOrPlace),
-      ("M-c", addName "Collapse or decollapse a window" $ withFocused $ sendMessage . toggleCollapsed),
-      -- Scratchpads
-      ("M-s M-b", addName "Toggle scratchpad 'sysmon'" $ namedScratchpadAction myScratchpads "sysmon"),
+      ("M-c", addName "Collapse or decollapse a window" $ withFocused $ sendMessage . toggleCollapsed)
+      ]),
+      ("Scratchpads",
+      [ ("M-s M-b", addName "Toggle scratchpad 'sysmon'" $ namedScratchpadAction myScratchpads "sysmon"),
       ("M-s M-q", addName "Toggle scratchpad 'terminal'" $ namedScratchpadAction myScratchpads "terminal"),
       ("M-s M-c", addName "Toggle scratchpad 'calendar'" $ namedScratchpadAction myScratchpads "calendar"),
       ("M-s M-a", addName "Toggle scratchpad 'audio'" $ namedScratchpadAction myScratchpads "audio"),
@@ -125,19 +134,23 @@ myKeyBindings =
       ("M-s M-t", addName "Toggle scratchpad 'todos'" $ namedScratchpadAction myScratchpads "todos"),
       ("M-s M-e", addName "Toggle scratchpad 'mail'" $ namedScratchpadAction myScratchpads "mail"),
       ("M-s M-m", addName "Toggle scratchpad 'element'" $ namedScratchpadAction myScratchpads "element"),
-      ("M-s M-l", addName "Toggle scratchpad 'localsend'" $ namedScratchpadAction myScratchpads "localsend"),
-      -- Passwords
-      ("M-p M-p", addName "Get a password" $ spawn "rofi-rbw -t password"),
-      -- Screenshots
-      ("M-y M-s", addName "Yank the whole screen" $ spawn scrotScreen),
+      ("M-s M-l", addName "Toggle scratchpad 'localsend'" $ namedScratchpadAction myScratchpads "localsend")
+      ]),
+      ("Passwords",
+      [ ("M-p M-p", addName "Get a password" $ spawn "rofi-rbw -t password")
+      ]),
+      ("Screenshots",
+      [ ("M-y M-s", addName "Yank the whole screen" $ spawn scrotScreen),
       ("M-y M-f", addName "Yank the current window" $ spawn scrotThiswindow),
-      ("M-y M-r", addName "Yank a region of the screen" $ spawn scrotRegion),
-      -- Background
-      ("M-b M-r", addName "Set a random background" $ spawn "background-setter set"),                           -- TODO remove
+      ("M-y M-r", addName "Yank a region of the screen" $ spawn scrotRegion)
+      ]),
+      ("Background",
+      [ ("M-b M-r", addName "Set a random background" $ spawn "background-setter set"),                           -- TODO remove
       ("M-b M-a", addName "Automatically set a random background every 1h" $ spawn "background-setter auto"),   -- TODO remove
-      ("M-b M-b", addName "Change background" $ spawn "background-setter choose"),                              -- TODO remove
-      -- System
-      ("M-q M-S-q", addName "Quit XMonad" $ io exitSuccess),
+      ("M-b M-b", addName "Change background" $ spawn "background-setter choose")                              -- TODO remove
+      ]),
+      ("System",
+      [ ("M-q M-S-q", addName "Quit XMonad" $ io exitSuccess),
       ("M-q M-S-s", addName "Suspend" $ spawn "systemctl suspend"),
       ("M-q M-S-h", addName "Hibernate" $ spawn "systemctl hibernate"),
       ("M-q M-S-b", addName "Blank the screen" $ spawn "sleep 0.5; xset dpms force off"),
@@ -148,40 +161,59 @@ myKeyBindings =
       ("M-q M-v M-u", addName "Enable VPN" $ mvpn "up"),
       ("M-q M-v M-d", addName "Disable VPN" $ mvpn "down"),
       ("M-q M-w", addName "Manage Wi-Fi" $ spawn "rofi-network-manager"),
-      ("M-q M-b", addName "Manage Bluetooth" $ spawn "rofi-bluetooth -i"),
-      -- Notifications
-      ("M-S-n M-S-c", addName "Close notification" $ spawn "dunstctl close"),
+      ("M-q M-b", addName "Manage Bluetooth" $ spawn "rofi-bluetooth -i")
+      ]),
+      ("Notifications",
+      [ ("M-S-n M-S-c", addName "Close notification" $ spawn "dunstctl close"),
       ("M-S-n M-c", addName "Close all notifications" $ spawn "dunstctl close-all"),
-      ("M-S-n M-S-r", addName "Redisplay the most recently closed notification" $ spawn "dunstctl history-pop"),
-      -- Timezones
-      ("M--", addName "Toggle timezones window" $ spawn "eww open timezones --toggle"),
-      -- -- Mouse actions
-      -- , ("M-C-S-m", addName "Open mouse actions gridselect" mouseActionsGridSelect)
-      -- Function Keys
-      ( "M-<Right>", addName "Raise brightness" $ spawn "brightnessctl set +5%" >> spawnBrightnessOSD),
+      ("M-S-n M-S-r", addName "Redisplay the most recently closed notification" $ spawn "dunstctl history-pop")
+      ]),
+      ("Timezones",
+      [ ("M--", addName "Toggle timezones window" $ spawn "eww open timezones --toggle")
+      ]),
+      -- Mouse actions (disabled):
+      -- ("Mouse Actions", [("M-C-S-m", addName "Open mouse actions gridselect" mouseActionsGridSelect)]),
+      ("Media & Brightness",
+      [ ( "M-<Right>", addName "Raise brightness" $ spawn "brightnessctl set +5%" >> spawnBrightnessOSD),
       ( "M-<Left>", addName "Lower brightness" $ spawn "brightnessctl set 5%-" >> spawnBrightnessOSD),
       ( "M-<Up>", addName "Raise volume" $ spawn ("pamixer -i 2; paplay " ++ volumeChangeSound) >> spawnVolumeOSD),
       ( "M-<Down>", addName "Lower volume" $ spawn ("pamixer -d 2; paplay " ++ volumeChangeSound) >> spawnVolumeOSD),
       ( "M-*", addName "Toggle mute" $ spawn ("pamixer -t; paplay " ++ volumeChangeSound) >> spawnVolumeOSD),
       ("M-C-v", addName "Play test sound" $ spawnVolumeOSD >> spawn ("paplay " ++ volumeChangeSound)),
       ("M-/", addName "Play/pause player" $ spawn "playerctl play-pause")
+      ])
     ]
   where
     addName = (,)
 
 showKeybindings :: X ()
 showKeybindings = do
-  input <- spawnPipeWithUtf8Encoding "rofi -dmenu -i -markup-rows -p 'XMonad keys' >/dev/null"
+  input <- spawnPipeWithUtf8Encoding $
+    "rofi -dmenu -sync -i -markup-rows -p 'XMonad keys' -theme-str '"
+      ++ shortcutTheme ++ "' >/dev/null"
   io $ hPutStr input (unlines rows) `finally` hClose input
   where
-    entries = [(prettyShortcut shortcut, description) | (shortcut, (description, _)) <- myKeyBindings]
-    width = maximum (0 : map (length . fst) entries)
-    rows =
-      [ "<tt><b>" ++ escapeMarkup shortcut
-          ++ replicate (width - length shortcut + 3) '\x00a0'
-          ++ "</b></tt>" ++ escapeMarkup description
-      | (shortcut, description) <- entries
+    groups =
+      [ (title, [(prettyShortcut shortcut, description) | (shortcut, (description, _)) <- bindings])
+      | (title, bindings) <- myKeyGroups
       ]
+    width = maximum (0 : [length shortcut | (_, entries) <- groups, (shortcut, _) <- entries])
+    rows = concatMap renderGroup groups
+    renderGroup (title, entries) =
+      -- The searchable text is empty; the display label is only shown when browsing.
+      ("<b></b>\NULdisplay\US<b>" ++ escapeMarkup title ++ "</b>\USnonselectable\UStrue\USactive\UStrue")
+        : [ "<tt><b>" ++ escapeMarkup shortcut
+              ++ replicate (width - length shortcut + 3) '\x00a0'
+              ++ "</b></tt>" ++ escapeMarkup description ++ "\NULmeta\US" ++ title
+          | (shortcut, description) <- entries
+          ]
+
+shortcutTheme :: String
+shortcutTheme = unlines
+  [ "element normal active, element alternate active { text-color: @bg1; }"
+  , "element selected normal { background-color: @bg3; text-color: @fg1; }"
+  , "element selected active { background-color: @bg3; text-color: @bg1; }"
+  ]
 
 prettyShortcut :: String -> String
 prettyShortcut = intercalate " → " . map prettyChord . words
