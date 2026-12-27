@@ -158,6 +158,7 @@ myXMonadConfig = do
                           <+> Hacks.windowedFullscreenFixEventHook
                           <+> Hacks.fixSteamFlicker,
                       startupHook = startup, -- (on startup)
+                      keys = const Map.empty,
                       mouseBindings = myMouse
                     }
 
