@@ -90,6 +90,7 @@ reconcile refreshDesktop retry = readOutputs >>= maybe retry apply
           then replaceBarriers (barriers previous) (screenRects next)
           else pure (barriers previous)
         XS.modify (\s -> s { known = Just seen, assignments = ids, barriers = bs })
+        mapTouchscreens ids
         when (screenLayout next /= screenLayout ws) $ do
           windows (const next)
           refreshDesktop
@@ -203,6 +204,22 @@ knownOutputs previous outputs = active `Set.union` maybe connected (Set.intersec
   where
     active = Set.fromList (map (name . fst) (activeOutputs outputs))
     connected = Set.fromList [name o | o <- outputs, connection o == xRR_Connected]
+
+-- Touch follows screen 0, not keyboard focus. A lone output may retain a
+-- nonzero ID after unplugging. Only direct touch devices, never touchpads.
+mapTouchscreens :: Assignments -> X ()
+mapTouchscreens ids = whenJust target $ \output ->
+  safeSpawn "sh" ["-c", script, "map-touchscreens", output]
+  where
+    target = case Map.toList ids of
+      [(n, _)] -> Just n
+      _ -> fst <$> Map.lookupMin (Map.filter (== 0) ids)
+    script = unlines
+      [ "xinput list --long | awk -F'id=' '"
+      , "  /id=[0-9]+/ { id = /slave +pointer/ ? $2 + 0 : 0 }"
+      , "  /Touch mode: direct/ && id { print id }"
+      , "' | while read -r id; do xinput map-to-output \"$id\" \"$1\"; done"
+      ]
 
 -- One xrandr invocation, including for an unplug with no new outputs.
 outputChanges :: Maybe (Set.Set Connector) -> [Output] -> [String]
