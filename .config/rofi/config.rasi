@@ -11,6 +11,11 @@ configuration {
         display-name: "SSH to";
         ssh-command: "{terminal} -e kitten ssh {host}";
     }
+
+    kb-row-up: "Up,Control+p,Control+k";
+    kb-row-down: "Down,Control+n,Control+j";
+    kb-remove-to-eol: "";
+    kb-accept-entry: "Control+m,Return,KP_Enter";
 }
 
 //@theme "/home/daniel/.local/share/rofi/themes/spotlight-dark.rasi"
