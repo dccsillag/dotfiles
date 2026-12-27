@@ -377,9 +377,16 @@ in
   services.xserver.windowManager.xmonad = {
     enable = true;
     enableContribAndExtras = true;
+    haskellPackages = pkgs.haskellPackages // {
+      ghcWithPackages = pkgs.haskellPackages.ghcWithPackages.override {
+        postBuild = ''
+          wrapProgram "$out/bin/ghc" \
+            --add-flags "-L${pkgs.libxfixes}/lib -lXfixes" \
+            --add-flags "-optl-Wl,-rpath,${pkgs.libxfixes}/lib"
+        '';
+      };
+    };
     extraPackages = haskellPackages: with haskellPackages; [
-      #containers_0_6_5_1
-      # directory_1_3_7_1
       aeson
       utf8-string
       process_1_6_28_0

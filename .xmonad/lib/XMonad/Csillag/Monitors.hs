@@ -1,3 +1,4 @@
+{-# LANGUAGE ForeignFunctionInterface #-}
 {-# LANGUAGE NumericUnderscores #-}
 
 module XMonad.Csillag.Monitors (withMonitors) where
@@ -5,16 +6,21 @@ module XMonad.Csillag.Monitors (withMonitors) where
 import Control.Monad (forM, guard, unless, void, when)
 import Control.Monad.Trans.Maybe (MaybeT(..))
 import Data.Function (on)
-import Data.List (find, mapAccumL, sortOn)
+import Data.List (find, mapAccumL, nub, sortOn, tails)
 import qualified Data.List.NonEmpty as NE
 import qualified Data.Map.Strict as Map
 import Data.Maybe (fromMaybe, isJust, isNothing)
 import qualified Data.Set as Set
+import Foreign.C.Types (CInt(..), CULong(..))
+import Foreign.Marshal.Alloc (alloca)
+import Foreign.Ptr (Ptr, nullPtr)
+import Foreign.Storable (peek)
 import Graphics.X11.Xrandr
 import XMonad
 import XMonad.Hooks.Rescreen
 import qualified XMonad.StackSet as W
 import qualified XMonad.Util.ExtensibleState as XS
+import XMonad.Util.Rectangle (intersects)
 import XMonad.Util.Run (safeSpawn)
 import XMonad.Util.Timer (TimerId, handleTimer, startTimer)
 
@@ -25,9 +31,10 @@ data Monitors = Monitors
   { known :: Maybe (Set.Set Connector)
   , assignments :: Assignments
   , recheck :: Maybe TimerId
+  , barriers :: [CULong]
   }
 instance ExtensionClass Monitors where
-  initialValue = Monitors Nothing Map.empty Nothing
+  initialValue = Monitors Nothing Map.empty Nothing []
 
 withMonitors :: X () -> XConfig l -> XConfig l
 withMonitors refreshDesktop cfg = hooked
@@ -71,12 +78,54 @@ reconcile refreshDesktop retry = readOutputs >>= maybe retry apply
       when (isNothing result || not (null args)) retry
       whenJust result $ \(ids, next) -> do
         let seen = knownOutputs (known previous) outputs
-        XS.modify (\s -> s { known = Just seen, assignments = ids })
+        bs <- if isNothing (known previous) || screenRects ws /= screenRects next
+          then replaceBarriers (barriers previous) (screenRects next)
+          else pure (barriers previous)
+        XS.modify (\s -> s { known = Just seen, assignments = ids, barriers = bs })
         when (screenLayout next /= screenLayout ws) $ do
           windows (const next)
           refreshDesktop
+    screenRects = sortOn (\r -> (rect_x r, rect_y r)) . map (screenRect . W.screenDetail) . W.screens
     screenLayout = map describe . sortOn W.screen . W.screens
     describe s = (W.screen s, W.screenDetail s, W.tag (W.workspace s))
+
+-- XFixes barriers stop relative motion but allow explicit pointer warps.
+foreign import ccall unsafe "XFixesQueryVersion"
+  fixesVersion :: Display -> Ptr CInt -> Ptr CInt -> IO CInt
+foreign import ccall unsafe "XFixesCreatePointerBarrier"
+  createBarrier :: Display -> Window -> CInt -> CInt -> CInt -> CInt -> CInt -> CInt -> Ptr CInt -> IO CULong
+foreign import ccall unsafe "XFixesDestroyPointerBarrier"
+  destroyBarrier :: Display -> CULong -> IO ()
+
+replaceBarriers :: [CULong] -> [Rectangle] -> X [CULong]
+replaceBarriers old screens = withDisplay $ \d -> do
+  root <- asks theRoot
+  io $ do
+    mapM_ (destroyBarrier d) old
+    version <- alloca $ \major -> alloca $ \minor -> do
+      ok <- fixesVersion d major minor
+      if ok == 0 then pure 0 else peek major
+    if version < 5 then pure [] else
+      forM (barrierEdges screens) $ \(x1, y1, x2, y2) ->
+        createBarrier d root x1 y1 x2 y2 0 0 nullPtr
+
+-- Only interior edges need barriers. Negative endpoints extend to infinity
+-- in Xorg, so diagonal motion cannot escape at the outer desktop edges.
+barrierEdges :: [Rectangle] -> [(CInt, CInt, CInt, CInt)]
+barrierEdges [] = []
+barrierEdges [_] = []
+barrierEdges screens
+  | or [intersects a b | a : rest <- tails screens, b <- rest] = []
+  | otherwise = nub $ concatMap perimeter boxes
+  where
+    boxes = [(x, y, x + fromIntegral w, y + fromIntegral h) | Rectangle x y w h <- screens]
+    maxX = maximum [r | (_, _, r, _) <- boxes]
+    maxY = maximum [b | (_, _, _, b) <- boxes]
+    start v = if v == 0 then -1 else fromIntegral v
+    end v limit = if v == limit then -2 else fromIntegral v - 1
+    perimeter (l, t, r, b) =
+      [(x, start t, x, end b maxY) | i <- [l,r], i > 0, i < maxX, let x = fromIntegral i] ++
+      [(start l, y, end r maxX, y) | i <- [t,b], i > 0, i < maxY, let y = fromIntegral i]
 
 -- RandR output management ----------------------------------------------------
 
