@@ -1,7 +1,7 @@
 {-# LANGUAGE ForeignFunctionInterface #-}
 {-# LANGUAGE NumericUnderscores #-}
 
-module XMonad.Csillag.Monitors (withMonitors) where
+module XMonad.Csillag.Monitors (withMonitors, flashScreen) where
 
 import Control.Monad (forM, guard, unless, void, when)
 import Control.Monad.Trans.Maybe (MaybeT(..))
@@ -13,6 +13,7 @@ import Data.Maybe (fromMaybe, isJust, isNothing)
 import qualified Data.Set as Set
 import Foreign.C.Types (CInt(..), CULong(..))
 import Foreign.Marshal.Alloc (alloca)
+import Foreign.Marshal.Utils (with)
 import Foreign.Ptr (Ptr, nullPtr)
 import Foreign.Storable (peek)
 import Graphics.X11.Xrandr
@@ -23,6 +24,7 @@ import qualified XMonad.Util.ExtensibleState as XS
 import XMonad.Util.Rectangle (intersects)
 import XMonad.Util.Run (safeSpawn)
 import XMonad.Util.Timer (TimerId, handleTimer, startTimer)
+import XMonad.Util.XUtils (createNewWindow, deleteWindow, showWindow)
 
 type Connector = String
 type Assignments = Map.Map Connector ScreenId
@@ -32,14 +34,15 @@ data Monitors = Monitors
   , assignments :: Assignments
   , recheck :: Maybe TimerId
   , barriers :: [CULong]
+  , screenFlash :: Maybe (TimerId, Window)
   }
 instance ExtensionClass Monitors where
-  initialValue = Monitors Nothing Map.empty Nothing []
+  initialValue = Monitors Nothing Map.empty Nothing [] Nothing
 
 withMonitors :: X () -> XConfig l -> XConfig l
 withMonitors refreshDesktop cfg = hooked
   { startupHook = startupHook hooked >> update
-  , handleEventHook = handleEventHook hooked <+> retryHook
+  , handleEventHook = handleEventHook hooked <+> timerHook
   }
   where
     -- A failed query or modeset may produce no further event. Allow one
@@ -49,13 +52,17 @@ withMonitors refreshDesktop cfg = hooked
       when (isNothing scheduled) $ do
         timer <- startTimer 1
         XS.modify (\s -> s { recheck = Just timer })
-    retryHook e@ClientMessageEvent{} = do
+    timerHook e@ClientMessageEvent{} = do
+      active <- XS.gets screenFlash
+      whenJust active $ \(timer, frame) -> void $ handleTimer timer e $ do
+        deleteWindow frame
+        Nothing <$ XS.modify (\s -> s { screenFlash = Nothing })
       scheduled <- XS.gets recheck
       whenJust scheduled $ \timer -> void $ handleTimer timer e $ do
         XS.modify (\s -> s { recheck = Nothing })
         Nothing <$ reconcile refreshDesktop (pure ())
       pure mempty
-    retryHook _ = pure mempty
+    timerHook _ = pure mempty
     -- A hotplug may or may not also resize the root window.
     hooked = rescreenHook def
       { randrChangeHook = update
@@ -88,6 +95,37 @@ reconcile refreshDesktop retry = readOutputs >>= maybe retry apply
     screenRects = sortOn (\r -> (rect_x r, rect_y r)) . map (screenRect . W.screenDetail) . W.screens
     screenLayout = map describe . sortOn W.screen . W.screens
     describe s = (W.screen s, W.screenDetail s, W.tag (W.workspace s))
+
+-- Replace the previous flash immediately on rapid switches. Only the latest
+-- timer can remove the new border.
+flashScreen :: String -> X ()
+flashScreen color = withDisplay $ \d -> do
+  rect@(Rectangle _ _ w h) <- gets (screenRect . W.screenDetail . W.current . windowset)
+  let thickness = 8
+      inset = fromIntegral thickness
+      hole = Rectangle inset inset (w - 2 * thickness) (h - 2 * thickness)
+  -- Without SHAPE the overlay would obscure the entire screen.
+  supported <- io $ alloca $ \event -> alloca $ \err -> shapeQueryExtension d event err
+  when (supported /= 0 && min w h > 2 * thickness) $ do
+    previous <- XS.gets screenFlash
+    whenJust previous (deleteWindow . snd)
+    shadow <- getAtom "_COMPTON_SHADOW"
+    frame <- createNewWindow rect Nothing color True
+    io $ do
+      setClassHint d frame $ ClassHint "xmonad-screen-flash" "xmonad"
+      changeProperty32 d frame shadow cARDINAL propModeReplace [0]
+      -- Subtract the center from ShapeBounding, then set ShapeInput to empty.
+      with hole $ \r -> shapeRectangles d frame 0 0 0 r 1 3 0
+      shapeRectangles d frame 2 0 0 nullPtr 0 0 0
+    timer <- startTimer 0.2
+    XS.modify (\s -> s { screenFlash = Just (timer, frame) })
+    showWindow frame
+
+foreign import ccall unsafe "XShapeQueryExtension"
+  shapeQueryExtension :: Display -> Ptr CInt -> Ptr CInt -> IO CInt
+
+foreign import ccall unsafe "XShapeCombineRectangles"
+  shapeRectangles :: Display -> Window -> CInt -> CInt -> CInt -> Ptr Rectangle -> CInt -> CInt -> CInt -> IO ()
 
 -- XFixes barriers stop relative motion but allow explicit pointer warps.
 foreign import ccall unsafe "XFixesQueryVersion"

@@ -27,6 +27,7 @@ import XMonad.Actions.TiledWindowDragging
 import XMonad.Actions.Warp
 import XMonad.Csillag.Consts
 import XMonad.Csillag.Externals
+import XMonad.Csillag.Monitors (flashScreen)
 import XMonad.Csillag.Layouts.FloatingWindowCard (mouseMoveFloatingCard, mouseResizeFloatingCard)
 import XMonad.Csillag.Scratchpads
 import XMonad.Csillag.Layouts.TreeLayout
@@ -256,8 +257,11 @@ localWindowGo dir = withFocused $ \_ -> withWindowSet $ \before -> do
 
 goToScreen :: ScreenId -> X ()
 goToScreen i = do
-  screenWorkspace i >>= flip whenJust (windows . W.view)
-  warpToScreen i 0.5 0.5
+  target <- screenWorkspace i
+  whenJust target $ \tag -> do
+    windows (W.view tag)
+    warpToScreen i 0.5 0.5
+    flashScreen uiPrimaryBgColor
 
 sendToScreen :: ScreenId -> X ()
 sendToScreen i = do
