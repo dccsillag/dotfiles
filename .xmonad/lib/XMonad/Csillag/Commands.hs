@@ -11,23 +11,23 @@ import Text.Read (readMaybe)
 import XMonad
 import XMonad.Actions.CopyWindow (copy, kill1)
 import XMonad.Actions.DynamicWorkspaces (addHiddenWorkspace, removeEmptyWorkspaceAfter, renameWorkspaceByName)
-import XMonad.Actions.Navigation2D (Direction2D (..), screenSwap, windowGo, windowSwap)
+import XMonad.Actions.Navigation2D (Direction2D (..), screenSwap, windowSwap)
 import XMonad.Csillag.Scratchpads (myScratchpads, scratchpadRect)
 import XMonad.Layout.Maximize (maximizeRestore)
 import qualified XMonad.StackSet as W
 import XMonad.Util.NamedScratchpad (namedScratchpadAction)
 import XMonad.Layout.LayoutCombinators (JumpToLayout (..))
-import XMonad.Csillag.Keys ( atopNextWorkspace )
+import XMonad.Csillag.Keys (atopNextWorkspace, localWindowGo)
 
 commandHandler :: [String] -> X ()
 -- Core
 commandHandler ["restart-xmonad"] = spawn "restart-xmonad" -- TODO remove?
 commandHandler ["exit-xmonad"] = io exitSuccess
 -- Directional actions
-commandHandler ["focus-left"] = windowGo L False
-commandHandler ["focus-down"] = windowGo D False
-commandHandler ["focus-up"] = windowGo U False
-commandHandler ["focus-right"] = windowGo R False
+commandHandler ["focus-left"] = localWindowGo L
+commandHandler ["focus-down"] = localWindowGo D
+commandHandler ["focus-up"] = localWindowGo U
+commandHandler ["focus-right"] = localWindowGo R
 commandHandler ["swap-left"] = windowSwap L False
 commandHandler ["swap-down"] = windowSwap D False
 commandHandler ["swap-up"] = windowSwap U False

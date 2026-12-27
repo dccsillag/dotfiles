@@ -5,6 +5,7 @@
 module XMonad.Csillag.Keys
   ( myKeys,
     myMouse,
+    localWindowGo,
     atopNextWorkspace,
   )
 where
@@ -54,10 +55,10 @@ myKeys =
       ("M-S-0", addName "Start the compositor" $ spawn compositorSpawn),
       -- ("M-<Space>", addName "Change keyboard" changeKeyboard),
       -- Directional keys
-      ("M-h", addName "Focus window to the left" $ windowGo L False),
-      ("M-j", addName "Focus window below" $ windowGo D False),
-      ("M-k", addName "Focus window above" $ windowGo U False),
-      ("M-l", addName "Focus window to the right" $ windowGo R False),
+      ("M-h", addName "Focus window to the left" $ localWindowGo L),
+      ("M-j", addName "Focus window below" $ localWindowGo D),
+      ("M-k", addName "Focus window above" $ localWindowGo U),
+      ("M-l", addName "Focus window to the right" $ localWindowGo R),
       ("M-S-h", addName "Move window to the left" $ windowSwap L False),  -- FIXME
       ("M-S-j", addName "Move window down" $ windowSwap D False),         -- FIXME
       ("M-S-k", addName "Move window up" $ windowSwap U False),           -- FIXME
@@ -243,6 +244,15 @@ asciibar x = p ++ "% [" ++ replicate k '#' ++ replicate (n - k) ' ' ++ "]"
 
 cmdout :: MonadIO m => String -> [String] -> m String
 cmdout c argv = runProcessWithInput c argv ""
+
+-- Skip Navigation2D's empty-workspace screen jump. If focus crosses a
+-- boundary, restore both screens' focused windows, not just the active screen.
+localWindowGo :: Direction2D -> X ()
+localWindowGo dir = withFocused $ \_ -> withWindowSet $ \before -> do
+  windowGo dir False
+  after <- gets windowset
+  when (W.screen (W.current after) /= W.screen (W.current before)) $
+    windows (const before)
 
 goToScreen :: ScreenId -> X ()
 goToScreen i = do
