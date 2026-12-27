@@ -61,10 +61,7 @@ syncFloatingCards cardConfig@WindowCardConfig {barSize, cardCornerRadius} = with
             w <- W.integrate' (W.stack (W.workspace screen)),
             Just rect <- [Map.lookup w (W.floating ws)]
         ]
-  eligible <- withDisplay $ \d -> filterM (\(w, _, _) -> do
-    transient <- io $ getTransientForHint d w
-    fullscreen <- runQuery isFullscreen w
-    pure (isNothing transient && not fullscreen)) floats
+  eligible <- filterM (\(w, _, _) -> not <$> runQuery isFullscreen w) floats
   rails <- syncRails cardConfig (floatingShapes old) (floatingRails old)
     [(w, railRectangle look rect) | (w, _, rect) <- eligible]
   let focused = W.peek ws
@@ -84,7 +81,7 @@ railRectangle RailStyle {railWidth} (Rectangle x y _ h) = Rectangle (x - fi rail
 
 cardPlacement :: RailStyle -> Rectangle -> Rectangle -> Maybe CardPlacement
 cardPlacement look bounds client@(Rectangle x _ w h)
-  | rect_x rail >= rect_x bounds, x <= rect_x bounds + fi (rect_width bounds), w > 0, h > 0 =
+  | x <= rect_x bounds + fi (rect_width bounds), w > 0, h > 0 =
       Just (CardPlacement rail (w, h))
   | otherwise = Nothing
   where
