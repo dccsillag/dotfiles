@@ -77,7 +77,7 @@ startup = do
 refreshDesktop :: X ()
 refreshDesktop = do
   -- spawn "eww reload"
-  spawn "background-setter set"
+  spawn "background-setter restore"
   flashScreen uiPrimaryBgColor -- TODO wait 0.5s before flashing?
 
 -- Center new floats on their parent, previous focus, or monitor, in that order.

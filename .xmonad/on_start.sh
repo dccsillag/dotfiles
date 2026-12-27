@@ -34,9 +34,10 @@ pgrep -f --exact "/bin/sh $HOME/.local/bin/battery-monitor" || battery-monitor &
 case "$(hostname)" in
     nikodym)
         # xrandr --output eDP-1 --mode 2560x1600 --scale 0.95x0.95
+        # xrandr --output eDP-1 --scale 1x1 --mode 2880x1800 --rate 120
         ;;
     *)
-        background-setter set &
+        background-setter restore || background-setter set &
         ;;
 esac
 

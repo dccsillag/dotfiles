@@ -1,5 +1,14 @@
 #!/bin/sh
 
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/background-setter"
+mkdir -p "$STATE_DIR"
+if [ "$1" = restore ]
+then
+    [ -f "$STATE_DIR/current" ] || exit 1
+    feh --no-fehbg --bg-scale "$(cat "$STATE_DIR/current")"
+    exit 0
+fi
+
 # Kill other running instances
 for pid in $(pidof -x "$0")
 do
@@ -14,10 +23,8 @@ set_background() {
     [ -z "$1" ] \
         && file="$(find ~/static/backgrounds -type f | shuf -n 1)" \
         || file="$(echo "$1" | shuf -n 1)"
-    feh --no-fehbg --bg-scale "$file"
-    # dunstify -a background-setter -u low -r 7971362 'Background Setter' 'Regenerating betterlockscreen cache...'
-    # betterlockscreen -u "$file"
-    # dunstify -a background-setter -u normal -r 7971362 'Background Setter' 'Done!'
+    feh --no-fehbg --bg-scale "$file" &&
+        printf '%s\n' "$file" > "$STATE_DIR/current"
 }
 DOWNTIME=2h
 
