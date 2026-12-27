@@ -2,39 +2,53 @@
 
 module XMonad.Csillag.Monitors (withMonitors) where
 
-import Control.Monad (foldM, forM, guard, unless, when)
+import Control.Monad (forM, guard, unless, void, when)
 import Control.Monad.Trans.Maybe (MaybeT(..))
-import Data.List (find, mapAccumL, nubBy, sortOn)
+import Data.Function (on)
+import Data.List (find, mapAccumL, sortOn)
+import qualified Data.List.NonEmpty as NE
 import qualified Data.Map.Strict as Map
 import Data.Maybe (fromMaybe, isJust, isNothing)
 import qualified Data.Set as Set
-import Graphics.X11.Types (Connection, xRR_Connected, xRR_Disconnected)
 import Graphics.X11.Xrandr
-import System.IO.Error (tryIOError)
-import System.Timeout (timeout)
 import XMonad
 import XMonad.Hooks.Rescreen
 import qualified XMonad.StackSet as W
 import qualified XMonad.Util.ExtensibleState as XS
-import XMonad.Util.Run (runProcessWithInput)
+import XMonad.Util.Run (safeSpawn)
+import XMonad.Util.Timer (TimerId, handleTimer, startTimer)
 
-data Output = Output
-  { name :: String
-  , connection :: Connection
-  , primary :: Bool
-  , rectangle :: Maybe Rectangle
+type Connector = String
+type Assignments = Map.Map Connector ScreenId
+
+data Monitors = Monitors
+  { known :: Maybe (Set.Set Connector)
+  , assignments :: Assignments
+  , recheck :: Maybe TimerId
   }
-
-type Slots = Map.Map String ScreenId
-
-data Monitors = Monitors (Maybe (Set.Set String)) Slots
 instance ExtensionClass Monitors where
-  initialValue = Monitors Nothing Map.empty
+  initialValue = Monitors Nothing Map.empty Nothing
 
 withMonitors :: X () -> XConfig l -> XConfig l
-withMonitors refreshDesktop cfg = hooked { startupHook = startupHook hooked >> update }
+withMonitors refreshDesktop cfg = hooked
+  { startupHook = startupHook hooked >> update
+  , handleEventHook = handleEventHook hooked <+> retryHook
+  }
   where
-    update = reconcile refreshDesktop
+    -- A failed query or modeset may produce no further event. Allow one
+    -- delayed retry, never a polling loop or a timer per notification.
+    update = reconcile refreshDesktop $ do
+      scheduled <- XS.gets recheck
+      when (isNothing scheduled) $ do
+        timer <- startTimer 1
+        XS.modify (\s -> s { recheck = Just timer })
+    retryHook e@ClientMessageEvent{} = do
+      scheduled <- XS.gets recheck
+      whenJust scheduled $ \timer -> void $ handleTimer timer e $ do
+        XS.modify (\s -> s { recheck = Nothing })
+        Nothing <$ reconcile refreshDesktop (pure ())
+      pure mempty
+    retryHook _ = pure mempty
     -- A hotplug may or may not also resize the root window.
     hooked = rescreenHook def
       { randrChangeHook = update
@@ -42,42 +56,36 @@ withMonitors refreshDesktop cfg = hooked { startupHook = startupHook hooked >> u
       , rescreenDelay = pure 100_000
       } cfg
 
-reconcile :: X () -> X ()
-reconcile refreshDesktop = do
-  Monitors previous oldSlots <- XS.get
-  before <- readOutputs
-  whenJust before $ \outputs -> do
-    let seen = present outputs
-        added = maybe Set.empty (seen `Set.difference`) previous
-        starting = isNothing previous
-    after <- enableOutputs oldSlots added outputs
-    let live = sortOn (\(o, _) -> (not (starting && primary o), name o)) (activeOutputs after)
-        retained = Map.restrictKeys oldSlots (present after)
-        unnumbered = [name o | (o, _) <- live, Map.notMember (name o) retained]
-        taken = Set.fromList (Map.elems retained)
-        free = filter (`Set.notMember` taken) [S 0 ..]
-        slots = retained `Map.union` Map.fromList (zip unnumbered free)
-        -- Outputs with the same origin share a workspace; the lowest slot wins.
-        screens = nubBy sameOrigin $ sortOn (\(_, slot, _) -> slot)
-          [(name o, slot, r) | (o, r) <- live, Just slot <- [Map.lookup (name o) slots]]
-    layout <- asks (layoutHook . config)
-    withWindowSet $ \ws -> do
-      let next = assignScreens layout starting oldSlots screens ws
-      when (screenLayout next /= screenLayout ws) $ do
-        windows (const next)
-        refreshDesktop
-    -- Leave connections that appeared mid-modeset for the next event.
-    XS.put (Monitors (Just (Set.intersection seen (present after))) slots)
+reconcile :: X () -> X () -> X ()
+reconcile refreshDesktop retry = readOutputs >>= maybe retry apply
   where
-    sameOrigin (_, _, a) (_, _, b) = (rect_x a, rect_y a) == (rect_x b, rect_y b)
-    screenLayout = map (\s -> (W.screen s, W.screenDetail s, W.tag (W.workspace s))) . W.screens
+    apply outputs = do
+      previous <- XS.get
+      -- Only commit what we actually saw, never what we requested. The
+      -- modeset runs asynchronously and its RandR events bring us back here.
+      let args = outputChanges (known previous) outputs
+      layout <- asks (layoutHook . config)
+      ws <- gets windowset
+      let result = rescreenWorkspaces layout (assignments previous) (monitors outputs) ws
+      unless (null args) $ safeSpawn "xrandr" args
+      when (isNothing result || not (null args)) retry
+      whenJust result $ \(ids, next) -> do
+        let seen = knownOutputs (known previous) outputs
+        XS.modify (\s -> s { known = Just seen, assignments = ids })
+        when (screenLayout next /= screenLayout ws) $ do
+          windows (const next)
+          refreshDesktop
+    screenLayout = map describe . sortOn W.screen . W.screens
+    describe s = (W.screen s, W.screenDetail s, W.tag (W.workspace s))
 
-activeOutputs :: [Output] -> [(Output, Rectangle)]
-activeOutputs os = [(o, r) | o <- os, connection o /= xRR_Disconnected, Just r <- [rectangle o]]
+-- RandR output management ----------------------------------------------------
 
-present :: [Output] -> Set.Set String
-present os = Set.fromList ([name o | o <- os, connection o == xRR_Connected] ++
-                          [name o | (o, _) <- activeOutputs os])
+data Output = Output
+  { name :: Connector
+  , connection :: Connection
+  , primary :: Bool
+  , rectangle :: Maybe Rectangle
+  }
 
 readOutputs :: X (Maybe [Output])
 readOutputs = withDisplay $ \d -> do
@@ -97,61 +105,105 @@ readOutputs = withDisplay $ \d -> do
       pure $ Rectangle (fromIntegral (xrr_ci_x c)) (fromIntegral (xrr_ci_y c))
                        (fromIntegral (xrr_ci_width c)) (fromIntegral (xrr_ci_height c))
 
--- Extend only for newly connected outputs. With no active output, any
--- connected output is a recovery candidate, in slot order if known.
-enableOutputs :: Slots -> Set.Set String -> [Output] -> X [Output]
-enableOutputs slots added outputs = foldM enable outputs candidates
+activeOutputs :: [Output] -> [(Output, Rectangle)]
+activeOutputs os = [(o, r) | o <- os, connection o /= xRR_Disconnected, Just r <- [rectangle o]]
+
+-- Respect outputs already off at startup. A new connector remains eligible
+-- for activation until we actually see it active.
+knownOutputs :: Maybe (Set.Set Connector) -> [Output] -> Set.Set Connector
+knownOutputs previous outputs = active `Set.union` maybe connected (Set.intersection connected) previous
   where
-    candidates = sortOn (\n -> (Map.findWithDefault (S maxBound) n slots, n))
-      [name o | o <- outputs, connection o == xRR_Connected, isNothing (rectangle o)]
-    enable snapshot n = case activeOutputs snapshot of
-      [] -> activate snapshot n ["--pos", "0x0"]
-      live | Set.member n added -> activate snapshot n ["--right-of", snd (maximum (map rightEdge live))]
-      _ -> pure snapshot
-    rightEdge (o, Rectangle x _ width _) = (fromIntegral x + fromIntegral width :: Int, name o)
+    active = Set.fromList (map (name . fst) (activeOutputs outputs))
+    connected = Set.fromList [name o | o <- outputs, connection o == xRR_Connected]
 
-activate :: [Output] -> String -> [String] -> X [Output]
-activate snapshot n placement
-  | not (any eligible snapshot) = pure snapshot
-  | otherwise = do
-      -- Release stale CRTCs without switching off any connected output.
-      let stale = concat [["--output", name o, "--off"] | o <- snapshot,
-                            connection o == xRR_Disconnected, isJust (rectangle o)]
-      result <- io $ timeout 2_000_000 $ tryIOError $
-        runProcessWithInput "xrandr" (stale ++ ["--output", n, "--auto"] ++ placement) ""
-      after <- fromMaybe snapshot <$> readOutputs
-      unless (any ((== n) . name . fst) (activeOutputs after)) $
-        trace $ "monitors: could not enable " ++ n ++ case result of
-          Nothing -> " (xrandr timed out)"
-          Just (Left err) -> ": " ++ show err
-          Just (Right _) -> " (output still inactive)"
-      pure after
+-- One xrandr invocation, including for an unplug with no new outputs.
+outputChanges :: Maybe (Set.Set Connector) -> [Output] -> [String]
+outputChanges previous outputs = stale ++ concat (zipWith enable targets anchors)
   where
-    eligible o = name o == n && connection o == xRR_Connected && isNothing (rectangle o)
+    stale = concat [["--output", name o, "--off"] | o <- outputs,
+                     connection o == xRR_Disconnected, isJust (rectangle o)]
+    inactive = sortOn (\o -> (not (primary o), name o))
+      [o | o <- outputs, connection o == xRR_Connected, isNothing (rectangle o)]
+    added = [name o | o <- inactive, Just seen <- [previous], Set.notMember (name o) seen]
+    rightmost = case activeOutputs outputs of
+      [] -> Nothing
+      live -> Just $ snd $ maximum [(fromIntegral x + fromIntegral w :: Int, name o)
+                                  | (o, Rectangle x _ w _) <- live]
+    -- If all screens are off, recover even without a new connection.
+    targets | isNothing rightmost && null added = take 1 (map name inactive)
+            | otherwise = added
+    anchors = rightmost : map Just targets
+    enable n anchor = ["--output", n, "--auto"] ++ case anchor of
+      Nothing -> ["--pos", "0x0"]
+      Just a -> ["--right-of", a]
 
--- Follow the connector's old ID, not its new one: a new connector can take
--- the slot of one removed in the very same event. At startup, adopt by geometry.
-assignScreens :: Layout Window -> Bool -> Slots -> [(String, ScreenId, Rectangle)] -> WindowSet -> WindowSet
-assignScreens layout starting oldSlots targets ws = case assigned of
-  [] -> ws
-  (_, first) : _ ->
-    let focused = fromMaybe first (lookup (Just (W.screen (W.current ws))) assigned)
-        others = [s | (_, s) <- assigned, W.screen s /= W.screen focused]
-    in ws { W.current = focused, W.visible = others, W.hidden = parked ++ W.hidden ws }
+-- Logical screens -----------------------------------------------------------
+
+-- Mirrored connectors share one screen. Remember all of them so unplugging
+-- one member of a mirror does not discard the surviving screen's workspace.
+data Monitor = Monitor
+  { connectors :: [Connector]
+  , isPrimary :: Bool
+  , bounds :: Rectangle
+  }
+
+monitors :: [Output] -> [Monitor]
+monitors = map combine . NE.groupBy ((==) `on` origin) . sortOn priority . activeOutputs
   where
-    old = W.screens ws
-    oldScreen n r
-      | starting = find ((== r) . screenRect . W.screenDetail) old
-      | otherwise = Map.lookup n oldSlots >>= \slot -> find ((== slot) . W.screen) old
+    origin (_, r) = (rect_x r, rect_y r)
+    priority pair@(o, _) = (origin pair, not (primary o), name o)
+    combine group = Monitor
+      { connectors = map (name . fst) (NE.toList group)
+      , isPrimary = primary (fst (NE.head group))
+      , bounds = snd (NE.head group)
+      }
 
-    (_, assigned) = mapAccumL attach blanks targets
-    attach fresh (n, slot, r) = case oldScreen n r of
-      Just s -> (fresh, (Just (W.screen s), screen (W.workspace s)))
-      Nothing -> (tail fresh, (Nothing, screen (head fresh)))
-      where screen workspace = W.Screen workspace slot (SD r)
+type OldScreen = W.Screen WorkspaceId (Layout Window) Window ScreenId ScreenDetail
 
-    kept = [slot | (Just slot, _) <- assigned]
-    parked = [W.workspace s | s <- old, W.screen s `notElem` kept]
+-- On startup adopt XMonad's screens by geometry. Thereafter match by
+-- connector only. Consume each old screen once, even when mirrors split.
+matchScreens :: Assignments -> WindowSet -> [Monitor] -> ([OldScreen], [(Monitor, Maybe OldScreen)])
+matchScreens old ws = mapAccumL match (sortOn W.screen (W.screens ws)) . sortOn (not . isPrimary)
+  where
+    match remaining m = case find (belongsTo m) remaining of
+      Nothing -> (remaining, (m, Nothing))
+      Just s -> (filter ((/= W.screen s) . W.screen) remaining, (m, Just s))
+    belongsTo m s
+      | Map.null old = screenRect (W.screenDetail s) == bounds m
+      | otherwise = any (\n -> Map.lookup n old == Just (W.screen s)) (connectors m)
+
+-- Reserve 0 for the current primary, retain other uncontested IDs, then
+-- fill holes. A screen's old ID identifies its workspace, not its new ID.
+assignScreenIds :: [(Monitor, Maybe OldScreen)] -> [(ScreenId, Monitor, Maybe OldScreen)]
+assignScreenIds matches = fixed ++ zipWith number free unassigned
+  where
+    hasPrimary = any (isPrimary . fst) matches
+    preferred m old
+      | isPrimary m = Just 0
+      | otherwise = do
+          i <- W.screen <$> old
+          guard (i /= 0 || not hasPrimary)
+          pure i
+    fixed = [(i, m, old) | (m, old) <- matches, Just i <- [preferred m old]]
+    unassigned = [(m, old) | (m, old) <- matches, isNothing (preferred m old)]
+    taken = Set.fromList [i | (i, _, _) <- fixed]
+    free = filter (`Set.notMember` taken) [0..]
+    number i (m, old) = (i, m, old)
+
+rescreenWorkspaces :: Layout Window -> Assignments -> [Monitor] -> WindowSet -> Maybe (Assignments, WindowSet)
+rescreenWorkspaces layout old live ws = do
+  -- An empty snapshot during a modeset must not erase the last good mapping.
+  screens <- NE.nonEmpty $ sortOn W.screen (kept ++ fresh)
+  let focused = fromMaybe (NE.head screens) $ find ((== W.currentTag ws) . W.tag . W.workspace) screens
+      others = filter ((/= W.screen focused) . W.screen) (NE.toList screens)
+      hidden = map W.workspace parked ++ W.hidden ws
+  pure (ids, ws { W.current = focused, W.visible = others, W.hidden = hidden })
+  where
+    (parked, matches) = matchScreens old ws live
+    numbered = assignScreenIds matches
+    ids = Map.fromList [(n, i) | (i, m, _) <- numbered, n <- connectors m]
+    kept = [s { W.screen = i, W.screenDetail = SD (bounds m) } | (i, m, Just s) <- numbered]
+    fresh = zipWith newScreen [(i, m) | (i, m, Nothing) <- numbered] unusedTags
+    newScreen (i, m) tag = W.Screen (W.Workspace tag layout Nothing) i (SD (bounds m))
     tags = Set.fromList (map W.tag (W.workspaces ws))
-    blanks = [W.Workspace tag layout Nothing | i <- [(1 :: Integer)..],
-                let tag = "Monitor " ++ show i, Set.notMember tag tags]
+    unusedTags = [tag | i <- [(1 :: Integer)..], let tag = "Monitor " ++ show i, Set.notMember tag tags]
