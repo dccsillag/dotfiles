@@ -14,12 +14,16 @@
 
 -- Imports.
 
+import Control.Applicative ((<|>))
+import Data.List (find)
+import qualified Data.Map.Strict as Map
+import Data.Maybe (catMaybes, fromMaybe, isJust)
 import Data.Monoid (All(..))
-import Control.Monad (unless, when)
+import Control.Monad (guard, unless, when)
 import Data.Aeson
 import Data.ByteString.Lazy.UTF8 (fromString)
 import System.Directory (doesFileExist)
-import XMonad hiding (config, (|||))
+import XMonad hiding ((|||))
 import qualified XMonad.StackSet as W
 import XMonad.Actions.Navigation2D
 import XMonad.Actions.ShowText
@@ -34,7 +38,7 @@ import XMonad.Csillag.Scratchpads
 import XMonad.Hooks.EwmhDesktops
 import XMonad.Hooks.InsertPosition
 import XMonad.Hooks.ManageDocks
-import XMonad.Hooks.ManageHelpers (doFullFloat)
+import XMonad.Hooks.ManageHelpers (doFullFloat, isDialog, transientTo)
 import XMonad.Hooks.Rescreen
 import XMonad.Hooks.Place
 import XMonad.Hooks.ServerMode (serverModeEventHookF)
@@ -42,6 +46,8 @@ import XMonad.Util.Cursor
 import qualified XMonad.Util.Hacks as Hacks
 import XMonad.Util.NamedActions
 import XMonad.Util.NamedScratchpad
+import qualified XMonad.Util.Rectangle as R
+import XMonad.Util.XUtils (fi)
 import XMonad.Util.SpawnOnce
 import XMonad.Layout.LayoutCombinators ((|||))
 import XMonad.Layout.IfMax
@@ -80,6 +86,46 @@ rescreenConfig =
         spawn "/home/daniel/.local/scripts/rescreen.sh" -- automatically setup screens via xrandr
     }
 
+-- Center new floats on their parent, previous focus, or monitor, in that order.
+placeNewFloat :: ManageHook
+placeNewFloat = do
+  w <- ask
+  parent <- transientTo
+  dialog <- isDialog
+  (p, f, dialogRect) <- liftX $ withDisplay $ \d -> withWindowSet $ \ws -> do
+    let anchor = maybe (pure Nothing) (windowAnchor d ws)
+    p <- anchor parent
+    f <- anchor (W.peek ws)
+    rect <- if dialog || isJust parent
+      then do
+        (_, _, _, width, height, _, _) <- io $ getGeometry d w
+        border <- asks (borderWidth . config)
+        pure $ Just (Rectangle 0 0 (width + 2 * border) (height + 2 * border))
+      else pure Nothing
+    pure (p, f, rect)
+  -- The float rules have run by the time this transformation is applied.
+  doF $ \ws -> fromMaybe ws $ do
+    initialTag <- W.findTag w ws
+    let tag = maybe initialTag fst p
+        screen = fromMaybe (W.current ws) (find ((== tag) . tagOf) (W.screens ws))
+        bounds = screenRect (W.screenDetail screen)
+        anchor = fromMaybe bounds (lookup tag (catMaybes [p, f]))
+        (cx, cy) = R.center anchor
+    rect <- dialogRect <|> (scaleRationalRect bounds <$> Map.lookup w (W.floating ws))
+    -- Supply the anchor's center instead of the actual mouse position.
+    let placed = purePlaceWindow (inBounds (underMouse (0.5, 0.5))) bounds [] (floor cx, floor cy) rect
+    pure $ W.float w (placed `R.toRatio` bounds) (W.shiftWin tag w ws)
+  where
+    tagOf = W.tag . W.workspace
+    windowAnchor d ws w = flip catchX (pure Nothing) $ do
+      a <- io $ getWindowAttributes d w
+      pure $ do
+        tag <- W.findTag w ws
+        guard (wa_map_state a == waIsViewable && any ((== tag) . tagOf) (W.screens ws))
+        let bw = 2 * wa_border_width a
+        pure (tag, Rectangle (fi $ wa_x a) (fi $ wa_y a)
+                      (fi $ wa_width a + bw) (fi $ wa_height a + bw))
+
 myXMonadConfig = do
   tempfileExists <- doesFileExist workspaceTempFile
   unless tempfileExists $ writeFile workspaceTempFile "."
@@ -102,7 +148,7 @@ myXMonadConfig = do
                       workspaces = wkss,
                       manageHook =
                           namedScratchpadManageHook myScratchpads -- Manage scratchpads
-                          <+> placeHook simpleSmart -- fix placement of floating windows
+                          <+> placeNewFloat
                           <+> composeAll
                             [ className =? "feh" --> doFloat, -- Float `feh` windows
                               className =? "Sxiv" --> doFloat, -- Float `sxiv` windows
