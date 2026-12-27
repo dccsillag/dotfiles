@@ -81,7 +81,7 @@ myKeys =
       ("M-x M-x", addName "Close window" kill1),
       ("M-x M-d", addName "Close program" kill),
       ("M-x M-c", addName "Close copy" killCopy),
-      -- Screens (Xinerama)                                                 -- TODO renew
+      -- Screens (Xinerama)
       ("M-1", addName "Focus on 1st screen" $ goToScreen 0),
       ("M-2", addName "Focus on 2nd screen" $ goToScreen 1),
       ("M-3", addName "Focus on 3rd screen" $ goToScreen 2),
