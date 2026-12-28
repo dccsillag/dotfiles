@@ -8,6 +8,7 @@ Popup {
     id: popup
     property InteractiveSection trigger: null
     property InteractiveSection pending: null
+    readonly property alias panelItem: body.item
     property real progress: 0
     readonly property real expansion: 1 - Math.pow(1 - progress, 3)
     readonly property bool left: trigger?.alignment === Qt.AlignLeft

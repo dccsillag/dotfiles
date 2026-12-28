@@ -129,6 +129,8 @@ PanelWindow {
                 property bool prefixed: false
                 readonly property int mod: Qt.MetaModifier // XMonad mod4Mask (Super)
 
+                // Unhandled keys (including Super chords) fall through to this item.
+                Keys.forwardTo: details.panelItem ? [details.panelItem] : []
                 Keys.onPressed: event => {
                     // Allow releasing and pressing the modifier again between strokes.
                     if (event.isAutoRepeat || event.key === Qt.Key_Meta || event.key === Qt.Key_Alt
@@ -188,7 +190,9 @@ PanelWindow {
         Section {
             id: clockTarget
             alignment: Qt.AlignHCenter
-            panel: Component { ClockPanel {} }
+            panel: Component {
+                ClockPanel { availableWidth: strip.width - 2 * details.gutter }
+            }
             anchors.left: centerGroup.left
             anchors.right: centerGroup.right
             anchors.leftMargin: -Theme.groupPadding

@@ -25,7 +25,9 @@ MouseArea {
     readonly property real lightY: y + height / 2
     readonly property real radius: {
         const compact = Math.max(width * 0.85, height * 4) / aspect
-        return compact + (panelWidth * 0.91 - compact) * expansion
+        // The center light fans out on both sides, unlike the edge panels.
+        const spread = alignment === Qt.AlignHCenter ? 0.6 : 0.91
+        return compact + (panelWidth * spread - compact) * expansion
     }
 
     signal lightChanged()
