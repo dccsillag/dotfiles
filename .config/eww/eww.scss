@@ -1,5 +1,6 @@
 // Shared desktop palette (Rofi and XMonad use the same roles).
 $bar-background: #181818;
+$bar-background-opacity: 1.0;
 $background:   #242424;
 $surface:      #303030;
 $separator:    #454545;
@@ -28,9 +29,10 @@ $font-caption: 11px $font-family;
 $font-display: 24px $font-family;
 
 $window-margin: 7px 8px;
-$group-padding: 3px 15px;
+$bar-padding: 2px;
+$group-padding: 0 15px;
 $item-padding: 5px;
-$item-margin: 2px 4px;
+$item-margin: 0 4px;
 $badge-padding: 0 8px;
 $osd-padding: 16px;
 
@@ -45,14 +47,15 @@ $radius-track: 5px;
 }
 
 .bar {
+    background-color: transparent;
     color: $text;
-    padding: $item-padding;
 }
 .bar-inner {
     margin: $window-margin;
-    background-color: $bar-background;
-    color: $text;
+    padding: $bar-padding;
     border-radius: $radius-outer;
+    background-color: rgba($bar-background, $bar-background-opacity);
+    color: $text;
 }
 
 .bubble {
@@ -60,20 +63,20 @@ $radius-track: 5px;
     border-radius: $radius-inner;
 }
 
-.datetime {
-    background-color: $surface;
-    padding: 3px 20px;
-    padding-top: 5px;
-    padding-left: 28px; // HACK so that it looks more even
-    padding-right: 15px; // HACK so that it looks more even
-    border-radius: $radius-inner;
+.clock-status, .privacy {
+    padding: 5px 0 3px;
     font: $font-body;
 }
 
 .metrics {
-    background-color: $surface;
     padding: $group-padding;
-    border-radius: $radius-outer $radius-inner $radius-inner $radius-outer;
+    padding-right: 0;
+}
+
+.metrics-divider {
+    background-color: $separator;
+    min-width: 1px;
+    min-height: 16px;
 }
 
 .metric {
@@ -92,12 +95,12 @@ $radius-track: 5px;
 
 .sensor {
   font: $font-body;
-  padding: $item-padding;
+  padding: 0 $item-padding;
   margin: $item-margin;
 }
 .indicator {
   font: $font-body;
-  padding: $item-padding;
+  padding: 0 $item-padding;
   margin: $item-margin;
 }
 
@@ -116,7 +119,7 @@ $radius-track: 5px;
 
 .ai-usage {
   font: $font-small;
-  padding: $item-padding;
+  padding: 0 $item-padding;
   margin: $item-margin;
 }
 .ai-usage-sublabel {
@@ -163,7 +166,8 @@ $radius-track: 5px;
     color: $on-accent;
     font: $font-body;
     padding: $group-padding;
-    border-radius: $radius-inner $radius-outer $radius-outer $radius-inner;
+    $end-radius: $radius-outer - $bar-padding;
+    border-radius: $radius-inner $end-radius $end-radius $radius-inner;
 }
 
 .mic-off {

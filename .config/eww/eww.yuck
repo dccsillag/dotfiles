@@ -3,25 +3,30 @@
            :geometry (geometry :x "0%"
                                :y "0%"
                                :width "100%"
-                               :height "32px"
+                               ;; 48px visible bar plus 7px above and below.
+                               :height "62px"
                                :anchor "top center")
            :stacking "fg"
-           :reserve (struts :distance "50px" :side "top")
+           :reserve (struts :distance "49px" :side "top")
            :windowtype "dock"
            :wm-ignore false
-           (box
-             :orientation "horizontal"
-             :class "bar-inner"
-             (centerbox :orientation "horizontal" (sysmonitor) (datetime) (wmcontrols))))
+           (centerbox :orientation "horizontal" :class "bar-inner"
+                      (sysmonitor)
+                      (box :class "clock-status" :orientation "horizontal" :space-evenly false :spacing 18
+                           (label :text datetime)
+                           (battery))
+                      (bar-right)))
 
-(defwidget datetime []
-           (box :orientation "horizontal"
-                :halign "center"
-                :class "datetime"
-                :space-evenly false
-                :spacing 18
-                "${datetime}"
-                (battery)))
+;; Keep optional indicators outside the centered date/time and battery group.
+(defwidget bar-right []
+           (box :orientation "horizontal" :space-evenly false :hexpand true
+                (box :class "privacy" :orientation "horizontal" :space-evenly false
+                     (indicator :label "" :onoff mic)
+                     (indicator :label "󰄀" :onoff camera)
+                     (indicator :label "󰩠" :onoff vpn))
+                (box :hexpand true)
+                (wmcontrols)))
+
 (defpoll datetime
          :interval "1s"
          `date +"%a,  %b %d %Y  %H:%M:%S  %Z"`)
@@ -42,7 +47,7 @@
                      :halign "start"
                      :class "metrics"
                      :space-evenly false
-                     :spacing 14
+                     :spacing 7
                      (box :orientation "horizontal"
                           :space-evenly true
                           (sensor :label " " :value {round(EWW_CPU.avg, 0)} :postfix "%" :threshold-light 10 :threshold-med 30 :threshold-heavy 80)
@@ -51,13 +56,8 @@
                           (sensor :label " " :value {EWW_TEMPS.CORETEMP_PACKAGE_ID_0} :postfix "℃" :threshold-light 55 :threshold-med 65 :threshold-heavy 75)
                           )
                      ;; (metric :label "󰂀" (caution :t 20 :leq "danger" :gt "ok" :value {EWW_BATTERY.BAT0.capacity} :postfix {"%" + {"Charging": "↑", "Discharging": "↓", "Not charging": " ", "Full": "✓", "Unknown": "?"}[EWW_BATTERY.BAT0.status]}))
-                     (box :orientation "horizontal" :space-evenly true
-                          (indicator :label " " :onoff "${mic}")
-                          (indicator :label "󰄀 " :onoff "${camera}")
-                          (indicator :label "󰩠 " :onoff "${vpn}"))
-                     ;; (metric :label "" (literal :content "${mic}"))
-                     ;; (metric :label "󰄀" (literal :content "${camera}"))
                      )
+                (box :class "metrics-divider" :valign "center")
                 (ai-usage-widget :threshold-light 25 :threshold-med 50 :threshold-heavy 85)))
 (defwidget sensor [label threshold-light threshold-med threshold-heavy value postfix]
            (box :orientation "horizontal"
@@ -66,6 +66,7 @@
 (defwidget indicator [label onoff]
            (box :orientation "horizontal"
                 :class "indicator"
+                :visible {onoff == "on" || onoff == "softon"}
                 (box :class "indicator-${onoff}" "${label}")))
 (defwidget metric [label]
            (box :orientation "horizontal"
