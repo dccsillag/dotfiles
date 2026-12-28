@@ -75,6 +75,7 @@ myKeyGroups =
       ]),
       ("Launchers",
       [ ("M-n M-n", addName "Open shell prompt" $ spawn "rofi -show drun -matching fuzzy -show-icons -markup"),
+      ("M-n M-o", addName "Open a file" $ spawn "rofi-files"),
       ("M-n M-t", addName "Spawn a terminal" $ spawn termSpawn),
       ("M-n M-S-t", addName "Spawn a terminal with SSH" $ spawn "rofi -show ssh -matching fuzzy"),
       ("M-n M-f", addName "Spawn a file manager" $ spawn filemanagerSpawn),
