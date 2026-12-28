@@ -20,19 +20,22 @@ uiFont :: String
 uiFont = "xft:FantasqueSansMono Nerd Font:size=18:antialias=true:autohint=True"
 
 uiBorderColor :: String
-uiBorderColor = "#2e343f"
+uiBorderColor = "#555555"
 
 uiNormalBgColor, uiNormalFgColor :: String
-uiNormalBgColor = "#282C33"
-uiNormalFgColor = "#9cb0ba"
+uiNormalBgColor = "#242424"
+uiNormalFgColor = "#DEDEDE"
 
 uiPrimaryBgColor, uiPrimaryFgColor :: String
-uiPrimaryBgColor = "#7F9BC7"
-uiPrimaryFgColor = "#121212"
+uiPrimaryBgColor = "#383838"
+uiPrimaryFgColor = "#FFFFFF"
 
 uiSecondaryBgColor, uiSecondaryFgColor :: String
-uiSecondaryBgColor = "#31363f"
-uiSecondaryFgColor = "#9cb0ba"
+uiSecondaryBgColor = "#303030"
+uiSecondaryFgColor = "#DEDEDE"
+
+uiAccentColor :: String
+uiAccentColor = "#C8ACF6"
 
 -- Prompt config
 

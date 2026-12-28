@@ -6,13 +6,15 @@
     font:   "Montserrat 12";
 
     bg0:    #242424E6;
-    bg1:    #7E7E7E80;
-    bg2:    #0860f2E6;
-    bg3:    #5E5E5E80;
+    bg1:    #454545;
+    bg2:    #383838;
+    bg3:    #303030;
 
     fg0:    #DEDEDE;
     fg1:    #FFFFFF;
-    fg2:    #DEDEDE80;
+    fg2:    #AAAAAA;
+
+    accent: #C8ACF6;
 
     background-color:   transparent;
     text-color:         @fg0;
@@ -28,7 +30,7 @@ window {
     location:       north;
     width:          850;
     y-offset:       25%;
-    border-radius:  8;
+    border-radius:  12;
     border-color:   #555555;
     border: 1px;
 }
@@ -92,7 +94,7 @@ element {
 }
 
 element normal active {
-    text-color: @bg2;
+    text-color: @accent;
 }
 
 element selected normal, element selected active {

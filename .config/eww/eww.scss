@@ -1,40 +1,79 @@
+// Shared desktop palette (Rofi and XMonad use the same roles).
+$bar-background: #181818;
+$background:   #242424;
+$surface:      #303030;
+$separator:    #454545;
+$border:       #555555;
+$text:         #DEDEDE;
+$emphasis:     #FFFFFF;
+$secondary:    #AAAAAA;
+$inactive:     #808080;
+$accent:       #C8ACF6;
+$on-accent:    #121212;
+$positive:     #3CB44B;
+$warning:      #EECF45;
+$elevated:     #F57523;
+$critical:     #E6194B;
+
+// Widget-specific colors pending the indicator and OSD passes.
+$status-neutral: #CCCCCC;
+$vpn-active:     #808000;
+$progress-fill:  #469990;
+
+// Typography and shared spacing. Keep the current sizes and font family.
+$font-family: Lato Regular;
+$font-body: 16px $font-family;
+$font-small: 14px $font-family;
+$font-caption: 11px $font-family;
+$font-display: 24px $font-family;
+
+$window-margin: 7px 8px;
+$group-padding: 3px 15px;
+$item-padding: 5px;
+$item-margin: 2px 4px;
+$badge-padding: 0 8px;
+$osd-padding: 16px;
+
+$radius-outer: 12px;
+$radius-inner: 8px;
+$radius-badge: 6px;
+$radius-small: 3px;
+$radius-track: 5px;
+
 * {
     all: unset; // Unsets everything so that we can style everything from scratch
 }
 
 .bar {
-    color: #FFFFFF;
-    padding: 5px;
+    color: $text;
+    padding: $item-padding;
 }
 .bar-inner {
-    /* margin: 3px 8px; */
-    margin: 7px 8px;
-    background-color: #242424;
-    border-radius: 15px;
+    margin: $window-margin;
+    background-color: $bar-background;
+    color: $text;
+    border-radius: $radius-outer;
 }
 
 .bubble {
-    /* background-color: #222222; */
-    padding: 3px 15px;
-    border-radius: 15px;
+    padding: $group-padding;
+    border-radius: $radius-inner;
 }
 
 .datetime {
-    background-color: #2d2d2d;
-    /* border: 2px #222222 solid; */
+    background-color: $surface;
     padding: 3px 20px;
     padding-top: 5px;
     padding-left: 28px; // HACK so that it looks more even
     padding-right: 15px; // HACK so that it looks more even
-    border-radius: 15px;
-    font: 16px Lato Regular;
+    border-radius: $radius-inner;
+    font: $font-body;
 }
 
 .metrics {
-    background-color: #2d2d2d;
-    /* border: 2px #222222 solid; */
-    padding: 3px 15px;
-    border-radius: 15px;
+    background-color: $surface;
+    padding: $group-padding;
+    border-radius: $radius-outer $radius-inner $radius-inner $radius-outer;
 }
 
 .metric {
@@ -43,196 +82,187 @@
 
 .metric-label {
     padding: 2px;
-    font: 16px Lato Regular;
+    font: $font-body;
 }
 
 .metric-value {
-    background-color: #444444;
-    border-radius: 9px;
+    background-color: $separator;
+    border-radius: $radius-inner;
 }
 
 .sensor {
-  font: 16px Lato Regular;
-  padding: 5px;
-  margin: 2px 4px;
+  font: $font-body;
+  padding: $item-padding;
+  margin: $item-margin;
 }
 .indicator {
-  font: 16px Lato Regular;
-  padding: 5px;
-  margin: 2px 4px;
+  font: $font-body;
+  padding: $item-padding;
+  margin: $item-margin;
 }
 
 .sensor-idle {
-  /* color: #444444; */
-  color: #CCCCCC;
+  color: $status-neutral;
 }
 .sensor-light {
-  /* color: #ffe119; */
-  /* color: #bfa813; */
-  color: #eecf45;
+  color: $warning;
 }
 .sensor-med {
-  /* color: #f58231; */
-  color: #f57523;
+  color: $elevated;
 }
 .sensor-heavy {
-  color: #e6194B;
-  /* color: #e60001; */
+  color: $critical;
 }
 
 .ai-usage {
-  font: 14px Lato Regular;
-  padding: 5px;
-  margin: 2px 4px;
+  font: $font-small;
+  padding: $item-padding;
+  margin: $item-margin;
 }
 .ai-usage-sublabel {
-  font: 11px Lato Regular;
-  color: #aaaaaa;
-  padding: 5px;
+  font: $font-caption;
+  color: $secondary;
+  padding: $item-padding;
   margin-left: -6px;
   // margin-left: -15px;
   // margin-right: -7px;
   margin-top: -5px;
 }
 .ai-reset {
-  color: #cccccc;
+  color: $status-neutral;
 }
 
 .indicator-off {
-  color: #CCCCCC;
+  color: $status-neutral;
 }
 .indicator-on {
-  color: #e6194B;
+  color: $critical;
 }
 .indicator-softon {
-  color: #808000;
+  color: $vpn-active;
 }
 
 .vpn-country {
-  color: #808000;
+  color: $vpn-active;
 }
 
 .caution-ok {
-    border-radius: 6px;
-    padding: 0px 8px;
+    border-radius: $radius-badge;
+    padding: $badge-padding;
 }
 
 .caution-danger {
-    border-radius: 6px;
-    padding: 0px 8px;
-    background-color: #e6194B;
+    border-radius: $radius-badge;
+    padding: $badge-padding;
+    background-color: $critical;
+    color: $emphasis;
 }
 
 .workspace-bit {
-    // background-color: #7F9BC7;
-    background-color: #C8ACF6;
-    /* border: 2px #222222 solid; */
-    color: #000000;
-    font: 16px Lato Regular;
-    padding: 3px 15px;
-    border-radius: 15px;
+    background-color: $accent;
+    color: $on-accent;
+    font: $font-body;
+    padding: $group-padding;
+    border-radius: $radius-inner $radius-outer $radius-outer $radius-inner;
 }
 
 .mic-off {
-    color: #999999;
+    color: $inactive;
 }
 
 .mic-on {
-    background-color: #e6194B;
-    border-radius: 3px;
+    background-color: $critical;
+    border-radius: $radius-small;
     padding: 2px;
 }
 
 .metricgraph-container {
-    background-color: #333333;
-    border-radius: 3px;
+    background-color: $surface;
+    border-radius: $radius-small;
 }
 
 .metricgraph-label {
-    margin: 5px;
+    margin: $item-padding;
     margin-bottom: 0px;
 }
 
 .metricgraph {
-    margin: 5px;
-    background-color: #444444;
-    border-radius: 3px;
+    margin: $item-padding;
+    background-color: $separator;
+    border-radius: $radius-small;
 }
 
 .heading {
-    font: 30px Lato Regular;
+    font: 30px $font-family;
     padding: 12px;
 }
 
 .close-button {
-    font: 22px Lato Regular;
+    font: 22px $font-family;
     padding: 20px;
 }
 
 // -------
 
 .osd {
-    background-color: #242424;
-    padding: 16px;
-    border-radius: 16px;
+    background-color: $background;
+    color: $text;
+    padding: $osd-padding;
+    border-radius: $radius-outer;
 }
 
 .osd-icon {
-    font: 106px Lato Regular;
+    font: 106px $font-family;
 }
 
 progress {
   min-height: 10px;
-  border-radius: 5px;
-  background-color: #469990;
+  border-radius: $radius-track;
+  background-color: $progress-fill;
 }
 
 trough {
   min-height: 10px;
-  border-radius: 5px;
-  background-color: #444444;
+  border-radius: $radius-track;
+  background-color: $separator;
 }
 
 .osd-low-battery {
-    background-color: #e6194B;
+    background-color: $critical;
+    color: $emphasis;
     animation: bgColor 1s infinite linear;
-    padding: 16px;
-    border-radius: 16px;
+    padding: $osd-padding;
+    border-radius: $radius-outer;
 }
 @keyframes bgColor {
   50% {
-    /* background-color: #800000; */
-    background-color: #242424;
+    background-color: $background;
   }
 }
 
 .osd-low-battery-text {
-    font: 24px Lato Regular;
+    font: $font-display;
     font-weight: bold;
 }
 
-// .timezones {
-//     color: #FFFFFF;
-//     padding: 5px;
-// }
 .timezones-inner {
-    /* margin: 3px 8px; */
     padding: 3em 0px;
-    margin: 7px 8px;
-    background-color: #242424;
-    border: 2px solid #8b8b8b;
-    border-radius: 15px;
+    margin: $window-margin;
+    background-color: $background;
+    color: $text;
+    border: 2px solid $border;
+    border-radius: $radius-outer;
 }
 .timezone-clock-container {
   padding: 4em 8em;
 }
 .timezone-clock-name {
-    font: 24px Lato Regular;
+    font: $font-display;
 }
 .timezone-clock-time {
-    font: 24px Lato Regular;
+    font: $font-display;
     font-weight: bold;
 }
 .timezone-clock-date {
-    font: 18px Lato Regular;
+    font: 18px $font-family;
 }

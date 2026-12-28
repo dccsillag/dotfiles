@@ -77,7 +77,7 @@ refreshDesktop :: X ()
 refreshDesktop = do
   -- spawn "eww reload"
   spawn "background-setter restore"
-  flashScreen uiPrimaryBgColor -- TODO wait 0.5s before flashing?
+  flashScreen uiAccentColor -- TODO wait 0.5s before flashing?
 
 -- Center new floats on their parent, previous focus, or monitor, in that order.
 placeNewFloat :: ManageHook
@@ -134,8 +134,8 @@ myXMonadConfig = do
                   { terminal = termSpawn,
                     modMask = mod4Mask, -- Super key
                     focusFollowsMouse = False,
-                    normalBorderColor = "#282C33", -- "#cccccc"
-                    focusedBorderColor = "#DDDDDD",
+                    normalBorderColor = uiNormalBgColor,
+                    focusedBorderColor = uiPrimaryBgColor,
                     borderWidth = 0,
                     workspaces = wkss,
                     manageHook =

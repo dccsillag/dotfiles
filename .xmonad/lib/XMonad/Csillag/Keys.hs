@@ -341,7 +341,7 @@ goToScreen i = do
   whenJust target $ \tag -> do
     windows (W.view tag)
     warpToScreen i 0.5 0.5
-    flashScreen uiPrimaryBgColor
+    flashScreen uiAccentColor
 
 sendToScreen :: ScreenId -> X ()
 sendToScreen i = do
