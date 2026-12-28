@@ -29,6 +29,7 @@ $font-caption: 11px $font-family;
 $font-display: 24px $font-family;
 
 $window-margin: 7px 8px;
+$bar-margin: 7px 14px; // XMonad: 6px screen gap + 8px window gap on each side
 $bar-padding: 2px;
 $group-padding: 0 15px;
 $item-padding: 5px;
@@ -51,7 +52,7 @@ $radius-track: 5px;
     color: $text;
 }
 .bar-inner {
-    margin: $window-margin;
+    margin: $bar-margin;
     padding: $bar-padding;
     border-radius: $radius-outer;
     background-color: rgba($bar-background, $bar-background-opacity);
