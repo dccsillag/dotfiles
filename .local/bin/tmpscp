@@ -1,0 +1,23 @@
+#!/bin/sh -e
+
+COMMAND="$1"
+shift
+
+opts=""
+while :
+do
+    case "$1" in
+        -*) opts="$opts $1"; shift ;;
+        *) break ;;
+    esac
+done
+
+# TODO which "$COMMAND"
+
+set -x
+
+LOCALDIR=$(mktemp -d)
+scp -r "$@" "$LOCALDIR"
+[ -n "$opts" ] && find "$LOCALDIR" -type f | sort | xargs "$COMMAND" $opts
+[ -z "$opts" ] && find "$LOCALDIR" -type f | sort | xargs "$COMMAND"
+rm -rf "$LOCALDIR"

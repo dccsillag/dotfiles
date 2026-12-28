@@ -63,12 +63,10 @@ startup = do
   spawn compositorSpawn
   -- spawnOnce "kdeconnect-cli -l"
   -- spawnOnce "redshift"
-  -- spawnOnce "/home/daniel/.local/scripts/zoom-autodevour.sh"
-  -- spawnOnce "/home/daniel/.local/scripts/browser-screensharing-autohide.sh"
   spawnOnce "eww open bar-window"
   -- spawnOnce "polybar csillag"
 
-  spawn "/home/daniel/.xmonad/on_start.sh"
+  spawn ".xmonad/on_start.sh"
 
   -- Set the default cursor to the left arrow/pointer (not the X).
   setDefaultCursor xC_left_ptr
@@ -76,7 +74,7 @@ startup = do
 refreshDesktop :: X ()
 refreshDesktop = do
   -- spawn "eww reload"
-  spawn "background-setter restore"
+  spawn ".xmonad/background-setter.sh restore"
   flashScreen uiAccentColor -- TODO wait 0.5s before flashing?
 
 -- Center new floats on their parent, previous focus, or monitor, in that order.

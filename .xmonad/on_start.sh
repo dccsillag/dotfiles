@@ -28,7 +28,7 @@ xset s 3600 3600
 
 # Warn low battery
 # batmon --warn-percentage 25 --panic-percentage 8 BAT0 &
-pgrep -f --exact "/bin/sh $HOME/.local/bin/battery-monitor" || battery-monitor &
+pgrep -f --exact "/bin/sh $HOME/.local/bin/battery-monitor" || ~/.xmonad/battery-monitor.sh &
 
 # Set background image
 case "$(hostname)" in
@@ -37,7 +37,7 @@ case "$(hostname)" in
         # xrandr --output eDP-1 --scale 1x1 --mode 2880x1800 --rate 120
         ;;
     *)
-        background-setter restore || background-setter set &
+        ~/.xmonad/background-setter.sh restore || background-setter set &
         ;;
 esac
 

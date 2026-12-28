@@ -149,9 +149,9 @@ myKeyGroups =
       ("M-y M-r", addName "Yank a region of the screen" $ spawn scrotRegion)
       ]),
       ("Background",
-      [ ("M-b M-r", addName "Set a random background" $ spawn "background-setter set"),                           -- TODO remove
-      ("M-b M-a", addName "Automatically set a random background every 1h" $ spawn "background-setter auto"),   -- TODO remove
-      ("M-b M-b", addName "Change background" $ spawn "background-setter choose")                              -- TODO remove
+      [ ("M-b M-r", addName "Set a random background" $ spawn ".xmonad/background-setter.sh set"),
+      ("M-b M-a", addName "Automatically set a random background every 1h" $ spawn ".xmonad/background-setter.sh auto"),
+      ("M-b M-b", addName "Change background" $ spawn ".xmonad/background-setter.sh choose")
       ]),
       ("System",
       [ ("M-q M-S-q", addName "Quit XMonad" $ io exitSuccess),
