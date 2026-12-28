@@ -16,6 +16,10 @@ $warning:      #EECF45;
 $elevated:     #F57523;
 $critical:     #E6194B;
 
+// Reserve warm colors for higher sensor loads.
+$sensor-medium: #E6B778;
+$sensor-heavy:  #F45143;
+
 // Widget-specific colors pending the indicator and OSD passes.
 $status-neutral: #CCCCCC;
 $vpn-active:     #808000;
@@ -55,6 +59,7 @@ $radius-track: 5px;
     margin: $bar-margin;
     padding: $bar-padding;
     border-radius: $radius-outer;
+    box-shadow: 0 1px 6px rgba(black, 0.6);
     background-color: rgba($bar-background, $bar-background-opacity);
     color: $text;
 }
@@ -105,17 +110,15 @@ $radius-track: 5px;
   margin: $item-margin;
 }
 
-.sensor-idle {
+.sensor-idle,
+.sensor-light {
   color: $status-neutral;
 }
-.sensor-light {
-  color: $warning;
-}
 .sensor-med {
-  color: $elevated;
+  color: $sensor-medium;
 }
 .sensor-heavy {
-  color: $critical;
+  color: $sensor-heavy;
 }
 
 .ai-usage {
