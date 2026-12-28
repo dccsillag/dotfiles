@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import qs
 import qs.components
 import qs.panels
@@ -121,6 +122,15 @@ PanelWindow {
             y: strip.height + Theme.padding
         }
 
+        IpcHandler {
+            target: "panels"
+
+            function system(): void { details.toggleSection(systemTarget) }
+            function clock(): void { details.toggleSection(clockTarget) }
+            function workspaces(): void { details.toggleSection(workspaceTarget) }
+            function close(): void { details.dismiss() }
+        }
+
         component Section: InteractiveSection {
             id: section
             property bool wasActive: false
@@ -131,7 +141,7 @@ PanelWindow {
             onLightChanged: backdrop.requestPaint()
             // Qt may dismiss a window popup on press, before the click is delivered.
             onPressed: wasActive = details.visible && details.trigger === section
-            onClicked: wasActive ? details.close() : details.showSection(section)
+            onClicked: wasActive ? details.dismiss() : details.toggleSection(section)
         }
 
         Section {
