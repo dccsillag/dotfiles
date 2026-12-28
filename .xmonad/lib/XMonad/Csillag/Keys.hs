@@ -161,7 +161,6 @@ myKeyGroups =
       ("M-q M-l", addName "Lock" $ spawn "dm-tool lock"),
       ("M-q M-d M-[", addName "Enable 'do not disturb'" $ spawn "dunstctl set-paused true"),
       ("M-q M-d M-]", addName "Disable 'do not disturb'" $ spawn "dunstctl set-paused false"),
-      ("M-q M-=", addName "Toggle Statusbar" $ spawn "toggle_statusbar"),
       ("M-q M-v M-u", addName "Enable VPN" $ mvpn "up"),
       ("M-q M-v M-d", addName "Disable VPN" $ mvpn "down"),
       ("M-q M-w", addName "Manage Wi-Fi" $ spawn "rofi-network-manager"),

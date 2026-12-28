@@ -205,7 +205,7 @@ applyKeymaps myKeymaps
                 -- -- Looks like it's a jujutsu repo! Open jjui.
                 -- -- vim.cmd "tabedit term://jj log --color=always --no-pager \\| tac; echo; jj st --color=always --no-pager; echo; zsh"
                 -- vim.cmd "tabedit term://jjui"
-                -- -- vim.cmd "tabedit term://~/.local/scripts/jjenv.sh"
+                -- -- vim.cmd "tabedit term://~/.config/nvim/jjenv.sh"
                 -- vim.cmd "startinsert"
             else
                 -- Open Fugitive.
