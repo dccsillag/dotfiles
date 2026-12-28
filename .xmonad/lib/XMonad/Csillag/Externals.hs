@@ -91,4 +91,4 @@ systemMonitor = "btm --battery"
 -- Calculator
 
 calculatorSpawn :: String
-calculatorSpawn = termRun "numbat"
+calculatorSpawn = termRun' "numbat-term" "kitten @ resize-os-window --width=80 --height=32; kitten @ set-font-size -- +4; numbat"

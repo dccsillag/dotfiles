@@ -143,7 +143,9 @@ myXMonadConfig = do
                         <+> placeNewFloat
                         <+> composeAll
                           [ className =? "feh" --> doFloat, -- Float `feh` windows
-                            className =? "Sxiv" --> doFloat, -- Float `sxiv` windows
+                            appName =? "background-setter-select" --> doFloat, -- Float `background-setter` windows
+                            className =? "Nsxiv" --> doFloat, -- Float `nsxiv` windows
+                            appName =? "numbat-term" --> doFloat, -- Float calculator windows
                             title =? "KDE Connect Daemon" --> doFullFloat, -- Full float KDEConnect pointer
                             className =? "Florence" --> doFloat, -- Float `florence` windows
                             className =? "Xmessage" --> doFloat -- Float `xmessage` windows

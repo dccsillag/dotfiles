@@ -42,7 +42,7 @@ then
     done
 elif [ "$1" = choose ]
 then
-    files="$(nsxiv -otr ~/static/backgrounds)"
+    files="$(nsxiv -N background-setter-select -otr ~/static/backgrounds)"
     nfiles="$(echo "$files" | wc -l)"
     if [ "$nfiles" -eq 1 ]; then
         set_background "$files"
