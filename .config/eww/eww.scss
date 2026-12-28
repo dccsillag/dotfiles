@@ -3,6 +3,7 @@ $bar-background: #181818;
 $bar-background-opacity: 1.0;
 $background:   #242424;
 $surface:      #303030;
+$selection:    #383838;
 $separator:    #454545;
 $border:       #555555;
 $text:         #DEDEDE;
@@ -136,7 +137,7 @@ $radius-track: 5px;
   margin-top: -5px;
 }
 .ai-reset {
-  color: $status-neutral;
+  color: $inactive;
 }
 
 .indicator-off {
@@ -270,7 +271,9 @@ trough {
 .timezone-clock-time {
     font: $font-display;
     font-weight: bold;
+    color: $emphasis;
 }
 .timezone-clock-date {
     font: 18px $font-family;
+    color: $emphasis;
 }
