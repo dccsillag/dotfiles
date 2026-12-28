@@ -3,16 +3,58 @@ import qs
 import qs.services
 
 Rectangle {
-    implicitWidth: name.implicitWidth + 2 * Theme.groupPadding
+    id: badge
+    property real progress: 1
+    property real startWidth: 0
+
+    // Make room early when expanding and keep it until late when shrinking.
+    readonly property real resizeProgress: implicitWidth > startWidth
+        ? 1 - Math.pow(1 - progress, 3) : Math.pow(progress, 3)
+    implicitWidth: current.implicitWidth + 2 * Theme.groupPadding
+    width: progress === 1 ? implicitWidth : Math.round(startWidth + (implicitWidth - startWidth) * resizeProgress)
+    clip: true
     color: Theme.accent
     radius: Theme.innerRadius
     topRightRadius: Theme.radius - Theme.padding
     bottomRightRadius: topRightRadius
 
-    BarText {
-        id: name
-        anchors.fill: parent
+    function showWorkspace(title) {
+        // XMonad's dynamic workspaces can be renumbered without changing focus.
+        if (!title || title === current.text) return
+        if (current.text) {
+            startWidth = width
+            previous.text = current.text
+            slide.restart()
+        }
+        current.text = title
+    }
+
+    NumberAnimation {
+        id: slide
+        target: badge
+        property: "progress"
+        from: 0
+        to: 1
+        duration: Motion.workspace
+        easing.type: Motion.workspaceCurve
+    }
+
+    component Name: BarText {
+        width: badge.width
+        height: badge.height
         color: Theme.accentText
+        // Never show a partial word when the names have very different widths.
+        readonly property real room: Math.max(0, (width - implicitWidth) / (2 * Theme.groupPadding))
+    }
+    Name {
+        id: previous
+        opacity: Math.min(1 - badge.progress, room)
+        y: -Math.round(Motion.workspaceTravel * badge.progress)
+    }
+    Name {
+        id: current
+        opacity: Math.min(badge.progress, room)
+        y: Math.round(Motion.workspaceTravel * (1 - badge.progress))
     }
 
     Poll {
@@ -23,7 +65,7 @@ Rectangle {
                 // WA is either "N/A" (XMonad) or an origin followed by dimensions.
                 const match = line.match(/^\s*\d+\s+\*\s+.*?WA:\s+(?:N\/A|\S+\s+\d+x\d+)\s+(.+)$/)
                 if (match) {
-                    name.text = match[1].trim()
+                    badge.showWorkspace(match[1].trim())
                     return
                 }
             }
