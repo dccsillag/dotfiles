@@ -183,7 +183,7 @@ myKeyGroups =
       ( "M-<Down>", addName "Lower volume" $ spawn ("pamixer -d 2; paplay " ++ volumeChangeSound) >> spawnVolumeOSD),
       ( "M-*", addName "Toggle mute" $ spawn ("pamixer -t; paplay " ++ volumeChangeSound) >> spawnVolumeOSD),
       ("M-C-v", addName "Play test sound" $ spawnVolumeOSD >> spawn ("paplay " ++ volumeChangeSound)),
-      ("M-/", addName "Play/pause player" $ spawn "playerctl play-pause")
+      ("M-/", addName "Play/pause player" $ spawn "playerctl play-pause" >> spawnPlayPauseOSD)
       ])
     ]
   where
@@ -306,6 +306,9 @@ spawnVolumeOSD = spawn "eww open volume --duration 1s"
 
 spawnBrightnessOSD :: X ()
 spawnBrightnessOSD = spawn "eww open brightness --duration 1s"
+
+spawnPlayPauseOSD :: X ()
+spawnPlayPauseOSD = spawn "eww open playpause --duration 1s"
 
 getNumber :: String -> Double
 getNumber = read . takeWhile isDigit

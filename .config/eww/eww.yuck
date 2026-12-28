@@ -171,6 +171,21 @@
          :interval "10000ms"
          `brightnessctl max`)
 
+(defwindow playpause
+           :monitor 0
+           :geometry (geometry :x "0px"
+                               :y "0px"
+                               :width "200px"
+                               :height "200px"
+                               :anchor "center center")
+           :stacking "fg"
+           :windowtype "dock"
+           :wm-ignore false
+           (osd :icon "  󰐎 " :value player-position))
+(defpoll player-position
+         :interval "10000ms"
+         `playerctl metadata --format '{{ (position * 100) / mpris:length }}'`)
+
 ;; (defwindow low-battery
 ;;            :monitor 0
 ;;            :geometry (geometry :x "0px"
