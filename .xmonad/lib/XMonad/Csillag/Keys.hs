@@ -163,7 +163,7 @@ myKeyGroups =
       ("M-q M-d M-]", addName "Disable 'do not disturb'" $ spawn "dunstctl set-paused false"),
       ("M-q M-v M-u", addName "Enable VPN" $ mvpn "up"),
       ("M-q M-v M-d", addName "Disable VPN" $ mvpn "down"),
-      ("M-q M-w", addName "Manage Wi-Fi" $ spawn "rofi-network-manager"),
+      -- ("M-q M-w", addName "Manage Wi-Fi" $ spawn "rofi-network-manager"),
       ("M-q M-b", addName "Manage Bluetooth" $ spawn "rofi-bluetooth -i")
       ]),
       ("Notifications",
@@ -171,8 +171,10 @@ myKeyGroups =
       ("M-S-n M-c", addName "Close all notifications" $ spawn "dunstctl close-all"),
       ("M-S-n M-S-r", addName "Redisplay the most recently closed notification" $ spawn "dunstctl history-pop")
       ]),
-      ("Timezones",
-      [ ("M--", addName "Toggle timezones window" $ spawn "eww open timezones --toggle")
+      ("Panels",
+      [ ("M-q M-s", addName "Toggle system panel (left of the statusbar)" $ panel "system"),
+      ("M-q M-w", addName "Toggle workspaces panel (right of the statusbar)" $ panel "workspaces"),
+      ("M-q M-<Space>", addName "Toggle clock panel (middle of the statusbar)" $ panel "clock")
       ]),
       -- Mouse actions (disabled):
       -- ("Mouse Actions", [("M-C-S-m", addName "Open mouse actions gridselect" mouseActionsGridSelect)]),
@@ -360,3 +362,6 @@ atopNextWorkspace :: (W.Workspace String (Layout Window) Window -> WindowSet -> 
 atopNextWorkspace f = windows \ws -> case filter ((/= "NSP") . W.tag) $ W.hidden ws of
   w:_ -> f w ws
   [] -> ws
+
+panel :: String -> X ()
+panel name = unGrab >> spawn ("qs ipc call panels " ++ name)

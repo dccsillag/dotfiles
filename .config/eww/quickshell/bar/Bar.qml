@@ -120,6 +120,36 @@ PanelWindow {
             id: details
             parent: strip
             y: strip.height + Theme.padding
+            onClosed: chords.prefixed = false
+
+            // Mirror XMonad's M-q submap only while Qt has the popup keyboard grab.
+            Item {
+                id: chords
+                focus: true
+                property bool prefixed: false
+                readonly property int mod: Qt.MetaModifier // XMonad mod4Mask (Super)
+
+                Keys.onPressed: event => {
+                    // Allow releasing and pressing the modifier again between strokes.
+                    if (event.isAutoRepeat || event.key === Qt.Key_Meta || event.key === Qt.Key_Alt
+                            || event.key === Qt.Key_Super_L || event.key === Qt.Key_Super_R) return
+                    if (event.modifiers === mod && event.key === Qt.Key_Q) {
+                        prefixed = true
+                        event.accepted = true
+                        return
+                    }
+                    if (!prefixed) return
+                    prefixed = false
+                    if (event.modifiers !== mod) return
+                    switch (event.key) {
+                    case Qt.Key_S: details.toggleSection(systemTarget); break
+                    case Qt.Key_W: details.toggleSection(workspaceTarget); break
+                    case Qt.Key_Space: details.toggleSection(clockTarget); break
+                    default: return
+                    }
+                    event.accepted = true
+                }
+            }
         }
 
         IpcHandler {
