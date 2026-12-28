@@ -707,6 +707,7 @@ in
     neovide
     stack
     eww # my-eww
+    quickshell
     dzen2
     polybar
     rofi
