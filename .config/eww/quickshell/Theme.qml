@@ -5,9 +5,11 @@ import Quickshell
 Singleton {
     // Keep these roles in sync with eww.scss, Rofi and XMonad.
     readonly property color background: "#181818"
-    readonly property color hover: "#242424"
-    readonly property color active: "#303030"
-    readonly property color pressed: "#383838"
+    readonly property real hoverLight: 0.6 // #242424 at the center over the bar
+    readonly property real pressLight: 0.75
+    readonly property color lightCenter: "#2c2c2c"
+    readonly property color lightMiddle: "#272727"
+    readonly property color lightEdge: "#1e1e1e"
     readonly property color separator: "#454545"
     readonly property color text: "#dedede"
     readonly property color secondary: "#aaaaaa"
@@ -32,6 +34,10 @@ Singleton {
     readonly property int marginY: 7
     readonly property int padding: 2
     readonly property int groupPadding: 15
+    readonly property int panelPadding: 32
+    readonly property int panelRadius: 16
+    readonly property int joinRadius: 18
+    readonly property int panelRow: 46
     readonly property int iconPadding: 9 // 5px padding + 4px margin
     readonly property int radius: 12
     readonly property int innerRadius: 8

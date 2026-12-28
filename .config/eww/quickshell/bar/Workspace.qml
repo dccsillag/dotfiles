@@ -6,6 +6,7 @@ Rectangle {
     id: badge
     property real progress: 1
     property real startWidth: 0
+    property var entries: []
 
     // Make room early when expanding and keep it until late when shrinking.
     readonly property real resizeProgress: implicitWidth > startWidth
@@ -60,15 +61,21 @@ Rectangle {
     Poll {
         interval: 200
         command: ["wmctrl", "-d"]
+        property string lastOutput: ""
         onSample: output => {
+            if (!output || output === lastOutput) return
+            lastOutput = output
+            const entries = []
             for (const line of output.split("\n")) {
                 // WA is either "N/A" (XMonad) or an origin followed by dimensions.
-                const match = line.match(/^\s*\d+\s+\*\s+.*?WA:\s+(?:N\/A|\S+\s+\d+x\d+)\s+(.+)$/)
-                if (match) {
-                    badge.showWorkspace(match[1].trim())
-                    return
-                }
+                const match = line.match(/^\s*\d+\s+([*-])\s+.*?WA:\s+(?:N\/A|\S+\s+\d+x\d+)\s+(.+)$/)
+                if (!match) continue
+                const name = match[2].trim()
+                const active = match[1] === "*"
+                entries.push({name, active})
+                if (active) badge.showWorkspace(name)
             }
+            badge.entries = entries
         }
     }
 }

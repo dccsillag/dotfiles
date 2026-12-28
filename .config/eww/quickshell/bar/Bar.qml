@@ -3,20 +3,16 @@ import QtQuick
 import Quickshell
 import qs
 import qs.components
+import qs.panels
 import qs.services
 
 PanelWindow {
-    id: bar
-    // The panel controller owns selection; a click alone doesn't latch a highlight.
-    property string activeSection: ""
-    signal sectionClicked(string name, Item anchor)
-
     anchors { top: true; left: true; right: true }
     implicitHeight: 48 + 2 * Theme.marginY
     exclusiveZone: 49 // XMonad adds its own gaps below the strut.
     color: "transparent"
 
-    // Paint only the static backdrop, not the widgets, into the shadow layer.
+    // Cache the resting bar and its blur independently of the animated light.
     Canvas {
         anchors.fill: parent
         onPaint: {
@@ -32,7 +28,36 @@ PanelWindow {
         }
     }
 
+    Canvas {
+        id: backdrop
+        anchors.fill: parent
+        readonly property var sections: [systemTarget, clockTarget, workspaceTarget]
+        visible: sections.some(section => section.intensity > 0)
+        onPaint: {
+            const ctx = getContext("2d")
+            ctx.reset()
+            // Straighten only the outer corner that continues into the panel.
+            const l = Theme.marginX, r = width - l, t = Theme.marginY, b = height - t
+            const radius = Theme.radius
+            const left = details.expansion > 0 && details.left
+            const right = details.expansion > 0 && details.right
+            if (left || right) {
+                ctx.fillStyle = Theme.background
+                ctx.fillRect(left ? l : r - radius, b - radius, radius, radius)
+            }
+            ctx.beginPath()
+            ctx.moveTo(l + radius, t)
+            ctx.arcTo(r, t, r, b, radius)
+            ctx.arcTo(r, b, l, b, right ? 0 : radius)
+            ctx.arcTo(l, b, l, t, left ? 0 : radius)
+            ctx.arcTo(l, t, r, t, radius)
+            ctx.closePath()
+            for (const section of sections) section.illuminate(ctx, -strip.x, -strip.y)
+        }
+    }
+
     Item {
+        id: strip
         anchors.fill: parent
         anchors.leftMargin: Theme.marginX + Theme.padding
         anchors.rightMargin: anchors.leftMargin
@@ -90,17 +115,29 @@ PanelWindow {
             height: parent.height
         }
 
+        DetailPanel {
+            id: details
+            parent: strip
+            y: strip.height + Theme.padding
+        }
+
         component Section: InteractiveSection {
             id: section
-            required property string name
+            property bool wasActive: false
+            panelWidth: details.panelWidth
             anchors.verticalCenter: parent.verticalCenter
             height: centerGroup.height
-            active: bar.activeSection === name
-            onClicked: bar.sectionClicked(name, section)
+            expansion: details.trigger === section ? details.expansion : 0
+            onLightChanged: backdrop.requestPaint()
+            // Qt may dismiss a window popup on press, before the click is delivered.
+            onPressed: wasActive = details.visible && details.trigger === section
+            onClicked: wasActive ? details.close() : details.showSection(section)
         }
 
         Section {
-            name: "system"
+            id: systemTarget
+            alignment: Qt.AlignLeft
+            panel: Component { SystemPanel {} }
             // Both ends of the row already include icon padding.
             readonly property real outset: Theme.groupPadding - Theme.iconPadding
             anchors.left: leftGroup.left
@@ -109,7 +146,9 @@ PanelWindow {
             anchors.rightMargin: -outset
         }
         Section {
-            name: "clock"
+            id: clockTarget
+            alignment: Qt.AlignHCenter
+            panel: Component { ClockPanel {} }
             anchors.left: centerGroup.left
             anchors.right: centerGroup.right
             anchors.leftMargin: -Theme.groupPadding
@@ -117,13 +156,12 @@ PanelWindow {
             anchors.rightMargin: battery.visible ? -centerGroup.spacing / 2 : -Theme.groupPadding
         }
         Section {
-            name: "workspace"
+            id: workspaceTarget
+            alignment: Qt.AlignRight
+            panel: Component { WorkspacePanel { entries: workspace.entries } }
             x: workspace.x
             width: workspace.width
             height: workspace.height
-            radius: workspace.radius
-            rightRadius: workspace.topRightRadius
-            tinted: true
         }
     }
 }
