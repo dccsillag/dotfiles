@@ -4,8 +4,7 @@ import qs.services
 
 Row {
     id: privacy
-    component Indicator: BarText {
-        visible: false
+    component Indicator: RevealText {
         font.family: Theme.icons
         height: privacy.height
         leftPadding: Theme.iconPadding
@@ -20,16 +19,16 @@ Row {
     Poll {
         interval: 200
         command: ["env", "LC_ALL=C", "pactl", "get-source-mute", "@DEFAULT_SOURCE@"]
-        onSample: output => mic.visible = output.includes("Mute: no")
+        onSample: output => mic.shown = output.includes("Mute: no")
     }
     Poll {
         interval: 2000
         command: ["sh", "-c", "lsof -t /dev/video* 2>/dev/null"]
-        onSample: output => camera.visible = output.length > 0
+        onSample: output => camera.shown = output.length > 0
     }
     Poll {
         interval: 2000
         command: ["nmcli"]
-        onSample: output => vpn.visible = /^proton/m.test(output)
+        onSample: output => vpn.shown = /^proton/m.test(output)
     }
 }

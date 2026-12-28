@@ -7,7 +7,10 @@ Row {
     property var quota: null
     readonly property var fiveHour: quota?.five_hour?.remaining_percent
     readonly property var sevenDay: quota?.seven_day?.remaining_percent
-    readonly property bool showReset: Math.min(fiveHour, sevenDay) < 35 && !!quota?.reset_in
+    readonly property string resetMessage: Math.min(fiveHour, sevenDay) < 35 && quota?.reset_in
+        ? "(Next reset in ~" + quota.reset_in + ".)" : ""
+    // Retain the outgoing text while its width and opacity animate to zero.
+    onResetMessageChanged: if (resetMessage) reset.text = resetMessage
 
     leftPadding: Theme.iconPadding
     rightPadding: Theme.iconPadding
@@ -35,10 +38,12 @@ Row {
     Period { text: "5h" }
     Percent { text: (usage.sevenDay ?? "—") + "%" }
     Period { text: "7d" }
-    Percent {
-        visible: usage.showReset
+    RevealText {
+        id: reset
+        height: usage.height
+        font.pixelSize: Theme.small
+        shown: usage.resetMessage.length > 0
         color: Theme.inactive
-        text: usage.showReset ? "(Next reset in ~" + usage.quota.reset_in + ".)" : ""
     }
 
     Poll {

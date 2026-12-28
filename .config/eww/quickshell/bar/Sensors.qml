@@ -15,6 +15,9 @@ Row {
         height: sensors.height
         font.family: Theme.icons
         color: value > heavyAbove ? Theme.heavy : value > mediumAbove ? Theme.medium : Theme.neutral
+        Behavior on color {
+            ColorAnimation { duration: Motion.sensor; easing.type: Motion.colorCurve }
+        }
     }
 
     Sensor { id: cpu; text: ""; value: SystemStats.cpu; mediumAbove: 30 }
