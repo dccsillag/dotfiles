@@ -3,7 +3,7 @@
  */
 
 * {
-    font:   "Montserrat 12";
+    font:   "Lato 12";
 
     bg0:    #242424E6;
     bg1:    #454545;
@@ -36,7 +36,7 @@ window {
 }
 
 inputbar {
-    font:       "Montserrat 20";
+    font:       "Lato 20";
     padding:    8px;
     spacing:    12px;
     children:   [ prompt, entry ];
@@ -45,7 +45,7 @@ inputbar {
 prompt {
     font: inherit;
     background-color: @bg3;
-    padding: 6px;
+    padding: 6px 12px;
     border-radius: 8;
 }
 

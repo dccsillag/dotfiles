@@ -28,7 +28,9 @@ $progress-fill:  #469990;
 
 // Typography and shared spacing. Keep the current sizes and font family.
 $font-family: Lato Regular;
+$icon-font-family: "Symbols Nerd Font";
 $font-body: 16px $font-family;
+$font-icon: 16px $icon-font-family;
 $font-small: 14px $font-family;
 $font-caption: 11px $font-family;
 $font-display: 24px $font-family;
@@ -72,7 +74,14 @@ $radius-track: 5px;
 
 .clock-status, .privacy {
     padding: 5px 0 3px;
+}
+
+.clock-status {
     font: $font-body;
+}
+
+.battery-label {
+    font: $font-icon;
 }
 
 .metrics {
@@ -100,13 +109,8 @@ $radius-track: 5px;
     border-radius: $radius-inner;
 }
 
-.sensor {
-  font: $font-body;
-  padding: 0 $item-padding;
-  margin: $item-margin;
-}
-.indicator {
-  font: $font-body;
+.sensor, .indicator {
+  font: $font-icon;
   padding: 0 $item-padding;
   margin: $item-margin;
 }
@@ -126,6 +130,9 @@ $radius-track: 5px;
   font: $font-small;
   padding: 0 $item-padding;
   margin: $item-margin;
+}
+.ai-usage-icon {
+  font-family: $icon-font-family;
 }
 .ai-usage-sublabel {
   font: $font-caption;
@@ -221,7 +228,7 @@ $radius-track: 5px;
 }
 
 .osd-icon {
-    font: 106px $font-family;
+    font: 106px $icon-font-family;
 }
 
 progress {
