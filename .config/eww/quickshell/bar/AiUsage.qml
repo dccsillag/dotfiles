@@ -22,15 +22,16 @@ Row {
     }
     component Period: BarText {
         height: usage.height
-        y: -3
+        y: -3 // The 5h and 7d captions are superscripts.
         leftPadding: -1
         rightPadding: 5
         font.pixelSize: Theme.caption
         color: Theme.secondary
     }
 
-    Percent {
-        font.family: Theme.icons
+    BarIcon {
+        height: usage.height
+        font.pixelSize: Theme.small
         text: ""
         rightPadding: 4
     }
@@ -39,11 +40,9 @@ Row {
     Percent { text: (usage.sevenDay ?? "—") + "%" }
     Period { text: "7d" }
     RevealText {
-        id: reset
         height: usage.height
-        font.pixelSize: Theme.small
         shown: usage.resetMessage.length > 0
-        color: Theme.inactive
+        Percent { id: reset; color: Theme.inactive }
     }
 
     Poll {

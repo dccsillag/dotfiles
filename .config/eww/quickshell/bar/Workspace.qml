@@ -11,7 +11,7 @@ Rectangle {
 
     BarText {
         id: name
-        anchors.centerIn: parent
+        anchors.fill: parent
         color: Theme.accentText
     }
 

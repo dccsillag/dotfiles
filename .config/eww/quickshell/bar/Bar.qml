@@ -48,14 +48,15 @@ PanelWindow {
             AiUsage { height: parent.height }
         }
 
-        // Like GTK's centerbox, keep the clock centered unless a side needs room.
         Row {
             id: centerGroup
+            // Center only the clock and battery. Privacy indicators grow to the right.
             x: Math.max(leftGroup.width, Math.min(Math.round((parent.width - width) / 2),
-                        workspace.x - privacy.width - width))
-            y: 5
-            height: parent.height - 5 - 3
-            spacing: 18
+                        workspace.x - width))
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            anchors.margins: 4
+            spacing: 16
 
             BarText {
                 id: clock
@@ -70,7 +71,7 @@ PanelWindow {
         }
 
         Privacy {
-            id: privacy
+            gap: centerGroup.spacing
             anchors.left: centerGroup.right
             y: centerGroup.y
             height: centerGroup.height

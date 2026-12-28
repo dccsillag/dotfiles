@@ -4,12 +4,19 @@ import qs.services
 
 Row {
     id: privacy
+    required property real gap
+
     component Indicator: RevealText {
-        font.family: Theme.icons
+        property alias text: icon.text
+        property alias color: icon.color
         height: privacy.height
-        leftPadding: Theme.iconPadding
-        rightPadding: Theme.iconPadding
-        color: Theme.critical
+        BarIcon {
+            id: icon
+            height: parent.height
+            // Reveal the gap with the icon; leave no trailing space to center.
+            leftPadding: privacy.gap
+            color: Theme.critical
+        }
     }
 
     Indicator { id: mic; text: "" }

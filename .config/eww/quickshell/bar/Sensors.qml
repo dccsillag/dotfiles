@@ -7,13 +7,12 @@ Row {
     // Eww gives all four icons the width of the widest glyph.
     readonly property real cell: Math.max(cpu.implicitWidth, ram.implicitWidth,
                                           swap.implicitWidth, temp.implicitWidth) + 2 * Theme.iconPadding
-    component Sensor: BarText {
+    component Sensor: BarIcon {
         required property real value
         required property int mediumAbove
         property int heavyAbove: 80
         width: sensors.cell
         height: sensors.height
-        font.family: Theme.icons
         color: value > heavyAbove ? Theme.heavy : value > mediumAbove ? Theme.medium : Theme.neutral
         Behavior on color {
             ColorAnimation { duration: Motion.sensor; easing.type: Motion.colorCurve }
