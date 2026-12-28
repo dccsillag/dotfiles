@@ -5,6 +5,9 @@ import Quickshell
 Singleton {
     // Keep these roles in sync with eww.scss, Rofi and XMonad.
     readonly property color background: "#181818"
+    readonly property color hover: "#242424"
+    readonly property color active: "#303030"
+    readonly property color pressed: "#383838"
     readonly property color separator: "#454545"
     readonly property color text: "#dedede"
     readonly property color secondary: "#aaaaaa"
