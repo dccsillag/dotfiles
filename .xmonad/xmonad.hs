@@ -63,8 +63,7 @@ startup = do
   spawn compositorSpawn
   -- spawnOnce "kdeconnect-cli -l"
   -- spawnOnce "redshift"
-  spawnOnce "eww open bar-window"
-  -- spawnOnce "polybar csillag"
+  spawnOnce "qs" -- quickshell (statusbar, etc.)
 
   spawn ".xmonad/on_start.sh"
 
@@ -73,7 +72,6 @@ startup = do
 
 refreshDesktop :: X ()
 refreshDesktop = do
-  -- spawn "eww reload"
   spawn ".xmonad/background-setter.sh restore"
   flashScreen uiAccentColor -- TODO wait 0.5s before flashing?
 
