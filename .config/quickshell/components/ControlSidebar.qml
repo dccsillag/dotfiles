@@ -1,11 +1,13 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import qs
+import qs.services
 
 Column {
     id: sidebar
     required property var pages
     required property string audioSummary
+    required property BluetoothInfo bluetooth
     required property string screenSummary
     required property int current
     required property bool showCursor
@@ -20,6 +22,8 @@ Column {
             required property var modelData
             readonly property bool active: sidebar.current === index
             readonly property bool action: !!modelData.action
+            readonly property bool isBluetooth: modelData.title === "Bluetooth"
+            readonly property bool dimmed: !!modelData.pending || (isBluetooth && (!sidebar.bluetooth.adapter || sidebar.bluetooth.blocked))
             readonly property bool divider: action && !sidebar.pages[index - 1].action
             width: sidebar.width
             height: row.height + (divider ? Theme.panelPadding : 0)
@@ -51,7 +55,7 @@ Column {
                     font.family: Theme.icons
                     font.pixelSize: entry.action ? 18 : 23
                     text: entry.modelData.icon
-                    color: entry.active ? Theme.accent : entry.modelData.pending ? Theme.inactive : Theme.secondary
+                    color: entry.dimmed ? Theme.inactive : entry.active ? Theme.accent : Theme.secondary
                 }
                 Column {
                     x: 66; width: shortcut.x - x - 12
@@ -60,7 +64,7 @@ Column {
                     PanelText {
                         width: parent.width
                         text: entry.modelData.title
-                        color: entry.active ? Theme.accent : entry.modelData.pending ? Theme.secondary : Theme.text
+                        color: entry.dimmed ? Theme.secondary : entry.active ? Theme.accent : Theme.text
                         font.pixelSize: entry.action ? Theme.body : 18
                         font.bold: !entry.action
                     }
@@ -73,6 +77,44 @@ Column {
                         text: entry.modelData.title === "Audio" ? sidebar.audioSummary
                             : entry.modelData.title === "Screen" ? sidebar.screenSummary : ""
                         color: Theme.secondary
+                    }
+                    Flow {
+                        id: caption
+                        // Keep the fixed-height sidebar row to two lines.
+                        readonly property var devices: entry.isBluetooth ? sidebar.bluetooth.batteryDevices : []
+                        visible: entry.isBluetooth
+                        width: parent.width
+                        spacing: 6
+                        PanelText {
+                            text: sidebar.bluetooth.summary
+                            font.pixelSize: Theme.small
+                            color: Theme.secondary
+                        }
+                        Repeater {
+                            model: caption.devices.slice(0, 3)
+                            delegate: Row {
+                                id: battery
+                                required property var modelData
+                                spacing: 4
+                                PanelText {
+                                    font.family: Theme.icons
+                                    font.pixelSize: Theme.small
+                                    text: sidebar.bluetooth.deviceIcon(battery.modelData)
+                                    color: Theme.secondary
+                                }
+                                PanelText {
+                                    font.pixelSize: Theme.small
+                                    text: Math.round(battery.modelData.battery * 100) + "%"
+                                    color: battery.modelData.battery < 0.2 ? Theme.medium : Theme.secondary
+                                }
+                            }
+                        }
+                        PanelText {
+                            visible: caption.devices.length > 3
+                            text: "+" + (caption.devices.length - 3)
+                            font.pixelSize: Theme.small
+                            color: Theme.secondary
+                        }
                     }
                 }
                 Rectangle {

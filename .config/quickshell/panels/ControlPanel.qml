@@ -15,7 +15,7 @@ Item {
 
     readonly property var pages: [
         { title: "Audio", icon: "󰕾", key: "a" },
-        { title: "Bluetooth", icon: "󰂯", key: "b", pending: true },
+        { title: "Bluetooth", icon: "󰂯", key: "b" },
         { title: "Wi-Fi", icon: "󰤨", key: "w", pending: true },
         { title: "Screen", icon: "󰍹", key: "d" },
         { title: "Programs", icon: "󰀻", key: "n", action: true },
@@ -50,11 +50,10 @@ Item {
         if (shortcut >= 0) {
             if (!event.isAutoRepeat) select(shortcut, true)
         } else if (inside) {
-            if (page === "Audio" && activePage?.handleKey(event)) return true
+            if (!menu && !pages[cursor].pending && activePage?.handleKey(event)) return true
             if (key === Qt.Key_Escape || (menu && (key === Qt.Key_Left || event.text === "h")))
                 inside = false
             else if (menu) return menu.handleKey(event)
-            else if (page === "Screen" && activePage) return activePage.handleKey(event)
             else return false
         } else if (key === Qt.Key_Down || event.text === "j") select(cursor + 1, false)
         else if (key === Qt.Key_Up || event.text === "k") select(cursor - 1, false)
@@ -70,6 +69,7 @@ Item {
     Keys.onPressed: event => { event.accepted = handleKey(event) }
 
     AudioState { id: sound }
+    BluetoothInfo { id: bluetoothInfo }
     ScreenInfo { id: displays }
     Item {
         id: content
@@ -85,6 +85,7 @@ Item {
             width: 308
             pages: panel.pages
             audioSummary: sound.summary
+            bluetooth: bluetoothInfo
             screenSummary: displays.summary
             current: panel.cursor
             showCursor: !panel.inside
@@ -114,7 +115,16 @@ Item {
                     visible: opacity > 0
                     Behavior on opacity { NumberAnimation { duration: Motion.workspace } }
                     sourceComponent: modelData.action ? actions : modelData.pending ? placeholder
-                                     : modelData.title === "Audio" ? audioControls : displayControls
+                                     : modelData.title === "Audio" ? audioControls
+                                     : modelData.title === "Bluetooth" ? bluetoothControls : displayControls
+                    Component {
+                        id: bluetoothControls
+                        BluetoothPage {
+                            info: bluetoothInfo
+                            showCursor: panel.inside && slot.enabled
+                            onInteracted: panel.inside = true
+                        }
+                    }
                     Component {
                         id: audioControls
                         AudioPage {
