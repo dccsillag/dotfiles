@@ -120,7 +120,18 @@ PanelWindow {
             id: details
             parent: strip
             y: strip.height + Theme.padding
-            onClosed: chords.prefixed = false
+            // The menu is unloaded on close. Retain only its binding until Qt
+            // releases the popup's keyboard grab, then send it to XMonad.
+            property string pendingBinding: ""
+            closeDuration: pendingBinding ? 0 : Motion.panelClose
+            onClosed: {
+                chords.prefixed = false
+                const binding = pendingBinding
+                pendingBinding = ""
+                if (binding) Qt.callLater(() => {
+                    if (!details.visible) XMonad.execute(binding)
+                })
+            }
 
             // Mirror XMonad's M-q submap only while Qt has the popup keyboard grab.
             Item {
@@ -210,6 +221,11 @@ PanelWindow {
             panel: Component {
                 WorkspacePanel {
                     entries: workspace.entries
+                    onActionRequested: binding => {
+                        if (details.pendingBinding) return
+                        details.pendingBinding = binding
+                        details.dismiss()
+                    }
                     onChosen: desktop => {
                         details.dismiss()
                         Quickshell.execDetached(["wmctrl", "-s", String(desktop)])

@@ -10,6 +10,7 @@ Popup {
     property InteractiveSection pending: null
     readonly property alias panelItem: body.item
     property real progress: 0
+    property int closeDuration: Motion.panelClose
     readonly property real expansion: 1 - Math.pow(1 - progress, 3)
     readonly property bool left: trigger?.alignment === Qt.AlignLeft
     readonly property bool right: trigger?.alignment === Qt.AlignRight
@@ -65,7 +66,7 @@ Popup {
         NumberAnimation { target: popup; property: "progress"; from: 0; to: 1; duration: Motion.panelOpen }
     }
     exit: Transition {
-        NumberAnimation { target: popup; property: "progress"; to: 0; duration: Motion.panelClose }
+        NumberAnimation { target: popup; property: "progress"; to: 0; duration: popup.closeDuration }
     }
 
     contentItem: Item {

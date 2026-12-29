@@ -70,6 +70,8 @@ startup = do
   -- Set the default cursor to the left arrow/pointer (not the X).
   setDefaultCursor xC_left_ptr
 
+  io exportMenuManifest
+
 refreshDesktop :: X ()
 refreshDesktop = do
   spawn ".xmonad/background-setter.sh restore"

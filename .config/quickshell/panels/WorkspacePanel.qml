@@ -2,16 +2,21 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import qs
 import qs.components
+import qs.services
 
 Item {
     id: panel
     required property var entries
     signal chosen(int desktop)
+    signal actionRequested(string binding)
     implicitWidth: 384 - 2 * Theme.panelPadding
     implicitHeight: menu.implicitHeight + 8
     clip: true
 
     property string page: ""
+    readonly property var activeMenu: page === "Programs" ? programs.list
+                                      : page === "Scratchpads" ? scratchpads.list
+                                      : page === "System" ? systemPage.list : null
     property bool editing: false
     property bool pendingG: false
     property int cursor: -1
@@ -38,24 +43,30 @@ Item {
         editing = false
         pendingG = false
         page = page === title ? "" : title
+        if (activeMenu) {
+            XMonad.ensureLoaded()
+            activeMenu.reset()
+        }
     }
 
     function handleKey(event) {
         if (event.modifiers & (Qt.MetaModifier | Qt.AltModifier)) return false
         const key = event.key
         if (event.modifiers & Qt.ControlModifier) {
-            if (key === Qt.Key_P || key === Qt.Key_S) {
-                if (!event.isAutoRepeat) openPage(key === Qt.Key_P ? "Programs" : "System")
-            }
-            else if (!page && (key === Qt.Key_F || key === Qt.Key_B))
+            if (key === Qt.Key_P || key === Qt.Key_S || key === Qt.Key_Q) {
+                if (!event.isAutoRepeat)
+                    openPage(key === Qt.Key_P ? "Programs" : key === Qt.Key_S ? "Scratchpads" : "System")
+            } else if (activeMenu) return activeMenu.handleKey(event)
+            else if (key === Qt.Key_F || key === Qt.Key_B)
                 select(cursor + (key === Qt.Key_F ? pageSize : -pageSize))
-            else if (!page && (key === Qt.Key_D || key === Qt.Key_U))
+            else if (key === Qt.Key_D || key === Qt.Key_U)
                 select(cursor + (key === Qt.Key_D ? 1 : -1) * Math.max(1, Math.floor(pageSize / 2)))
             else return false
             return true
         }
-        if (page) {
-            if (key !== Qt.Key_Escape && key !== Qt.Key_Left && event.text !== "h") return false
+        if (activeMenu) {
+            if (key !== Qt.Key_Escape && key !== Qt.Key_Left && event.text !== "h")
+                return activeMenu.handleKey(event)
             openPage("")
             return true
         }
@@ -158,7 +169,8 @@ Item {
         id: menu
         title: ""
         MenuRow { title: "Programs"; icon: "󰀻"; shortcut: "Ctrl+P" }
-        MenuRow { title: "System"; icon: "󰒓"; shortcut: "Ctrl+S" }
+        MenuRow { title: "Scratchpads"; icon: "󰖲"; shortcut: "Ctrl+S" }
+        MenuRow { title: "System"; icon: "󰒓"; shortcut: "Ctrl+Q" }
         Divider {}
         Item {
             width: panel.width
@@ -320,30 +332,21 @@ Item {
         }
     }
 
-    // Preview only: no launcher or session actions are wired up yet.
-    component Preview: Page {
-        id: preview
-        required property var actions
-        MenuRow { title: preview.title; shortcut: "Esc"; back: true }
+    component ActionPage: Page {
+        id: section
+        readonly property alias list: actions
+        MenuRow { title: section.title; shortcut: "Esc"; back: true }
         Divider {}
-        PanelText { text: "Preview only"; color: Theme.inactive; height: 32 }
-        Repeater {
-            model: preview.actions
-            delegate: PanelText {
-                required property string modelData
-                height: 34
-                text: modelData
-                color: Theme.secondary
-            }
+        ActionMenu {
+            id: actions
+            page: section.title
+            width: panel.width
+            height: Math.max(0, panel.height - y - 8)
+            onRequested: binding => panel.actionRequested(binding)
         }
     }
 
-    Preview {
-        title: "Programs"
-        actions: ["Launch application…", "Terminal", "Browser", "Editor"]
-    }
-    Preview {
-        title: "System"
-        actions: ["Suspend", "Quit XMonad", "Restart computer", "Power off"]
-    }
+    ActionPage { id: programs; title: "Programs" }
+    ActionPage { id: scratchpads; title: "Scratchpads" }
+    ActionPage { id: systemPage; title: "System" }
 }

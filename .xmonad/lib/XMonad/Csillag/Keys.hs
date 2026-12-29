@@ -7,6 +7,7 @@ module XMonad.Csillag.Keys
     myMouse,
     localWindowGo,
     atopNextWorkspace,
+    exportMenuManifest,
   )
 where
 
@@ -17,10 +18,12 @@ import Data.Char (isDigit, toLower)
 import Data.List (intercalate, isPrefixOf, stripPrefix)
 import qualified Data.Map as M
 import Data.Maybe (catMaybes)
-import System.Directory (listDirectory)
+import System.Directory (listDirectory, renameFile)
+import System.Environment (getEnv)
+import System.FilePath ((</>))
 import System.Exit
 import System.IO (hClose, hPutStr)
-import XMonad hiding (config, keys)
+import XMonad hiding (config, keys, description)
 import XMonad.Actions.CopyWindow
 import XMonad.Actions.DynamicWorkspaces
 import XMonad.Actions.GridSelect
@@ -50,11 +53,18 @@ import XMonad.Util.Dmenu
 
 myKeys :: XConfig l -> M.Map (KeyMask, KeySym) (X ())
 myKeys config = mkKeymap config
-  [(shortcut, action) | (_, bindings) <- myKeyGroups, (shortcut, (_, action)) <- bindings]
+  [(shortcut, runAction action) | (_, bindings) <- myKeyGroups, (shortcut, action) <- bindings]
 
--- Keep the sections and original sequences for the viewer, before EZConfig
--- turns multi-key sequences into submaps.
-myKeyGroups :: [(String, [(String, (String, X ()))])]
+data MenuPage = Programs | Scratchpads | System
+    deriving Show
+data MenuEntry = MenuEntry { menuPage :: MenuPage, menuLabel :: String }
+data NamedAction = NamedAction { description :: String, runAction :: X (), menuEntry :: Maybe MenuEntry }
+addName :: String -> X () -> NamedAction
+addName desc action = NamedAction desc action Nothing
+inMenu :: MenuPage -> String -> NamedAction -> NamedAction
+inMenu page label action = action { menuEntry = Just $ MenuEntry page label }
+
+myKeyGroups :: [(String, [(String, NamedAction)])]
 myKeyGroups =
     [ ("Core",
       [ ("M-S-/", addName "Show keybindings" showKeybindings),
@@ -74,18 +84,18 @@ myKeyGroups =
       ("M-S-l", addName "Move window to the right" $ windowSwap R False) -- FIXME
       ]),
       ("Launchers",
-      [ ("M-n M-n", addName "Open shell prompt" $ spawn "rofi -show drun -matching fuzzy -show-icons -markup"),
-      ("M-n M-o", addName "Open a file" $ spawn "rofi-files"),
-      ("M-n M-t", addName "Spawn a terminal" $ spawn termSpawn),
-      ("M-n M-S-t", addName "Spawn a terminal with SSH" $ spawn "rofi -show ssh -matching fuzzy"),
-      ("M-n M-f", addName "Spawn a file manager" $ spawn filemanagerSpawn),
-      ("M-n M-v", addName "Spawn an editor" $ spawn texteditorSpawn),
-      ("M-n M-b", addName "Spawn a browser" $ spawn browserSpawn),
-      ("M-n M-S-b", addName "Spawn a private browser" $ spawn browserSpawnPrivate),
-      ("M-n M-a", addName "Spawn an AI agent" $ spawn agentSpawn),
-      ("M-n M-c", addName "Spawn a camera view" $ spawn camviewSpawn),
-      ("M-n M-w", addName "Spawn a notebook" $ spawn "rnote"),
-      ("M-n M-r", addName "Spawn a calculator" $ spawn calculatorSpawn)    -- TODO make floating
+      [ ("M-n M-n", inMenu Programs "See all programs" $ addName "Open shell prompt" $ spawn "rofi -show drun -matching fuzzy -show-icons -markup"),
+      ("M-n M-o", inMenu Programs "Open a file" $ addName "Open a file" $ spawn "rofi-files"),
+      ("M-n M-t", inMenu Programs "Terminal" $ addName "Spawn a terminal" $ spawn termSpawn),
+      ("M-n M-S-t", inMenu Programs "SSH.." $ addName "Spawn a terminal with SSH" $ spawn "rofi -show ssh -matching fuzzy"),
+      ("M-n M-f", inMenu Programs "File manager" $ addName "Spawn a file manager" $ spawn filemanagerSpawn),
+      ("M-n M-v", inMenu Programs "Editor" $ addName "Spawn an editor" $ spawn texteditorSpawn),
+      ("M-n M-b", inMenu Programs "Browser" $ addName "Spawn a browser" $ spawn browserSpawn),
+      ("M-n M-S-b", inMenu Programs "Browser (Private)" $ addName "Spawn a private browser" $ spawn browserSpawnPrivate),
+      ("M-n M-a", inMenu Programs "AI agent" $ addName "Spawn an AI agent" $ spawn agentSpawn),
+      ("M-n M-c", inMenu Programs "Camera" $ addName "Spawn a camera view" $ spawn camviewSpawn),
+      ("M-n M-w", inMenu Programs "Notebook" $ addName "Spawn a notebook" $ spawn "rnote"),
+      ("M-n M-r", inMenu Programs "Calculator" $ addName "Spawn a calculator" $ spawn calculatorSpawn)
       ]),
       ("Floating Windows",
       [ ("M-f M-t", addName "Tile floating window" $ withFocused $ windows . W.sink),
@@ -187,8 +197,6 @@ myKeyGroups =
       ("M-/", addName "Play/pause player" $ spawn "playerctl play-pause" >> spawnPlayPauseOSD)
       ])
     ]
-  where
-    addName = (,)
 
 showKeybindings :: X ()
 showKeybindings = do
@@ -198,7 +206,7 @@ showKeybindings = do
   io $ hPutStr input (unlines rows) `finally` hClose input
   where
     groups =
-      [ (title, [(prettyShortcut shortcut, description) | (shortcut, (description, _)) <- bindings])
+      [ (title, [(prettyShortcut shortcut, description action) | (shortcut, action) <- bindings])
       | (title, bindings) <- myKeyGroups
       ]
     width = maximum (0 : [length shortcut | (_, entries) <- groups, (shortcut, _) <- entries])
@@ -208,8 +216,8 @@ showKeybindings = do
       ("<b></b>\NULdisplay\US<b>" ++ escapeMarkup title ++ "</b>\USnonselectable\UStrue\USactive\UStrue")
         : [ "<tt><b>" ++ escapeMarkup shortcut
               ++ replicate (width - length shortcut + 3) '\x00a0'
-              ++ "</b></tt>" ++ escapeMarkup description ++ "\NULmeta\US" ++ title
-          | (shortcut, description) <- entries
+              ++ "</b></tt>" ++ escapeMarkup desc ++ "\NULmeta\US" ++ title
+          | (shortcut, desc) <- entries
           ]
 
 shortcutTheme :: String
@@ -238,6 +246,20 @@ escapeMarkup = concatMap $ \case
   '<' -> "&lt;"
   '>' -> "&gt;"
   c -> [c]
+
+exportMenuManifest :: IO ()
+exportMenuManifest = do
+    let menuManifest = unlines
+            [ intercalate "\t" [show page, binding, label]
+            | (_, actions) <- myKeyGroups
+            , (binding, action) <- actions
+            , Just (MenuEntry page label) <- [menuEntry action]
+            ]
+    runtime <- getEnv "XDG_RUNTIME_DIR"
+    let path = runtime </> "xmonad-menu.tsv"
+        temp = path ++ ".tmp"
+    writeFile temp menuManifest
+    renameFile temp path  -- rename so that file writing is atomic
 
 myMouse config =
   M.fromList
