@@ -37,15 +37,16 @@ Item {
     function openPage(title) {
         editing = false
         pendingG = false
-        page = title
+        page = page === title ? "" : title
     }
 
     function handleKey(event) {
         if (event.modifiers & (Qt.MetaModifier | Qt.AltModifier)) return false
         const key = event.key
         if (event.modifiers & Qt.ControlModifier) {
-            if (key === Qt.Key_P) openPage("Programs")
-            else if (key === Qt.Key_S) openPage("System")
+            if (key === Qt.Key_P || key === Qt.Key_S) {
+                if (!event.isAutoRepeat) openPage(key === Qt.Key_P ? "Programs" : "System")
+            }
             else if (!page && (key === Qt.Key_F || key === Qt.Key_B))
                 select(cursor + (key === Qt.Key_F ? pageSize : -pageSize))
             else if (!page && (key === Qt.Key_D || key === Qt.Key_U))
@@ -88,26 +89,56 @@ Item {
     Keys.forwardTo: editing ? [query] : []
     Keys.onPressed: event => { if (!editing) event.accepted = handleKey(event) }
 
-    component Opener: Item {
-        id: opener
+    component MenuRow: Rectangle {
+        id: action
         required property string title
         required property string shortcut
+        property string icon: ""
+        property bool back: false
         width: panel.width
-        height: 40
+        height: 42
+        radius: Theme.innerRadius
+        color: hover.hovered ? Theme.lightCenter : "transparent"
+        Behavior on color { ColorAnimation { duration: Motion.hover } }
         PanelText {
+            width: 40
             height: parent.height
-            text: opener.title + "…"
-            color: hover.hovered ? Theme.accent : Theme.text
+            horizontalAlignment: Text.AlignHCenter
+            font.family: Theme.icons
+            text: action.back ? "" : action.icon
+            color: hover.hovered ? Theme.accent : Theme.secondary
+        }
+        PanelText {
+            x: 40
+            height: parent.height
+            text: action.title
+            font.bold: action.back
         }
         PanelText {
             anchors.right: parent.right
+            anchors.rightMargin: action.back ? 12 : 36
             height: parent.height
-            text: opener.shortcut
+            text: action.shortcut
             color: Theme.secondary
             font.pixelSize: Theme.small
         }
+        PanelText {
+            visible: !action.back
+            anchors.right: parent.right
+            anchors.rightMargin: 12
+            height: parent.height
+            font.family: Theme.icons
+            text: ""
+            color: Theme.secondary
+        }
         HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: panel.openPage(opener.title) }
+        TapHandler { onTapped: panel.openPage(action.back ? "" : action.title) }
+    }
+
+    component Divider: Item {
+        width: panel.width
+        height: 37
+        Rectangle { y: 18; width: parent.width; height: 1; color: Theme.separator }
     }
 
     component Page: Column {
@@ -126,32 +157,48 @@ Item {
     Page {
         id: menu
         title: ""
-        Opener { title: "Programs"; shortcut: "Ctrl+P" }
-        Opener { title: "System"; shortcut: "Ctrl+S" }
-        PanelText {
-            height: 50
-            topPadding: 14
-            text: "Workspaces"
-            font.bold: true
+        MenuRow { title: "Programs"; icon: "󰀻"; shortcut: "Ctrl+P" }
+        MenuRow { title: "System"; icon: "󰒓"; shortcut: "Ctrl+S" }
+        Divider {}
+        Item {
+            width: panel.width
+            height: 34
+            PanelText { height: 22; text: "Workspaces"; font.bold: true }
+            PanelText {
+                anchors.right: parent.right
+                height: 22
+                color: Theme.secondary
+                text: query.text.trim() ? panel.matches.length + (panel.matches.length === 1 ? " match" : " matches")
+                                        : panel.entries.length + " total"
+            }
         }
         Rectangle {
             width: panel.width
-            height: 36
+            height: 38
             radius: Theme.innerRadius
-            color: Theme.background
-            border.color: panel.editing ? Theme.accent : Theme.separator
+            color: Qt.alpha(Theme.text, 0.05)
+            border.color: panel.editing ? Theme.accent : "transparent"
+            Behavior on border.color { ColorAnimation { duration: Motion.hover } }
             PanelText {
-                anchors.fill: parent
-                leftPadding: 12
+                width: 40
+                height: parent.height
+                horizontalAlignment: Text.AlignHCenter
+                font.family: Theme.icons
+                text: "󰍉"
+                color: panel.editing ? Theme.accent : Theme.secondary
+            }
+            PanelText {
+                x: 40
+                height: parent.height
                 visible: !query.text && !panel.editing
-                text: "/   Filter workspaces…"
-                color: Theme.inactive
+                text: "Filter workspaces…"
+                color: Theme.secondary
             }
             TextInput {
                 id: query
                 anchors.fill: parent
-                anchors.leftMargin: 12
-                anchors.rightMargin: 12
+                anchors.leftMargin: 40
+                anchors.rightMargin: 36
                 verticalAlignment: TextInput.AlignVCenter
                 font.family: Theme.family
                 font.pixelSize: Theme.body
@@ -162,7 +209,21 @@ Item {
                 cursorVisible: panel.editing
                 Keys.onPressed: event => { event.accepted = panel.handleKey(event) }
             }
-            TapHandler { onTapped: panel.editing = true }
+            PanelText {
+                anchors.right: parent.right
+                width: 36
+                height: parent.height
+                horizontalAlignment: Text.AlignHCenter
+                text: query.text ? "×" : panel.editing ? "" : "/"
+                color: clearHover.hovered ? Theme.accent : Theme.secondary
+                HoverHandler { id: clearHover; enabled: !!query.text; cursorShape: Qt.PointingHandCursor }
+            }
+            TapHandler {
+                onTapped: point => {
+                    if (query.text && point.position.x >= parent.width - 36) query.clear()
+                    panel.editing = true
+                }
+            }
         }
         Item {
             width: panel.width
@@ -175,6 +236,15 @@ Item {
                 text: panel.entries.length ? "No matching workspaces" : "No workspaces"
                 color: Theme.secondary
             }
+            Rectangle {
+                id: selection
+                visible: panel.cursor >= 0
+                width: panel.width - (track.visible ? track.width : 0)
+                height: 36
+                y: 8 + (panel.cursor - panel.first) * height
+                radius: Theme.innerRadius
+                color: Qt.alpha(Theme.accent, 0.16)
+            }
             Repeater {
                 model: Math.min(panel.matches.length, panel.pageSize)
                 delegate: Rectangle {
@@ -182,12 +252,12 @@ Item {
                     required property int index
                     readonly property int rank: panel.first + index
                     readonly property var entry: panel.matches[rank]
-                    width: panel.width - (track.visible ? track.width : 0)
-                    height: 36
+                    width: selection.width
+                    height: selection.height
                     y: 8 + index * height
                     radius: Theme.innerRadius
-                    color: rank === panel.cursor ? Qt.alpha(Theme.accent, 0.16)
-                           : hover.hovered ? Theme.lightCenter : "transparent"
+                    color: hover.hovered && rank !== panel.cursor ? Theme.lightCenter : "transparent"
+                    Behavior on color { ColorAnimation { duration: Motion.hover } }
                     PanelText {
                         anchors.fill: parent
                         leftPadding: 12
@@ -254,15 +324,8 @@ Item {
     component Preview: Page {
         id: preview
         required property var actions
-        PanelText {
-            width: panel.width
-            height: 40
-            text: "‹   " + preview.title
-            font.bold: true
-            color: back.hovered ? Theme.accent : Theme.text
-            HoverHandler { id: back; cursorShape: Qt.PointingHandCursor }
-            TapHandler { onTapped: panel.openPage("") }
-        }
+        MenuRow { title: preview.title; shortcut: "Esc"; back: true }
+        Divider {}
         PanelText { text: "Preview only"; color: Theme.inactive; height: 32 }
         Repeater {
             model: preview.actions
