@@ -57,12 +57,12 @@ myKeys config = mkKeymap config
 
 data MenuPage = Programs | Scratchpads | System
     deriving Show
-data MenuEntry = MenuEntry { menuPage :: MenuPage, menuLabel :: String }
+data MenuEntry = MenuEntry { menuPage :: MenuPage, menuGroup :: Int, menuIcon :: String, menuLabel :: String }
 data NamedAction = NamedAction { description :: String, runAction :: X (), menuEntry :: Maybe MenuEntry }
 addName :: String -> X () -> NamedAction
 addName desc action = NamedAction desc action Nothing
-inMenu :: MenuPage -> String -> NamedAction -> NamedAction
-inMenu page label action = action { menuEntry = Just $ MenuEntry page label }
+inMenu :: MenuPage -> Int -> String -> String -> NamedAction -> NamedAction
+inMenu page group icon label action = action { menuEntry = Just $ MenuEntry page group icon label }
 
 myKeyGroups :: [(String, [(String, NamedAction)])]
 myKeyGroups =
@@ -70,7 +70,8 @@ myKeyGroups =
       [ ("M-S-/", addName "Show keybindings" showKeybindings),
       ("M-r", addName "Restart XMonad" $ spawn "xmonad --restart"),
       ("M-S-9", addName "Kill the compositor" $ spawn compositorKill),
-      ("M-S-0", addName "Start the compositor" $ spawn compositorSpawn)
+      ("M-S-0", addName "Start the compositor" $ spawn compositorSpawn),
+      ("M-S-8", addName "Restart quickshell" $ spawn "sh -c 'qs kill && qs'")
       -- , ("M-<Space>", addName "Change keyboard" changeKeyboard)
       ]),
       ("Directional Keys",
@@ -84,18 +85,18 @@ myKeyGroups =
       ("M-S-l", addName "Move window to the right" $ windowSwap R False) -- FIXME
       ]),
       ("Launchers",
-      [ ("M-n M-n", inMenu Programs "See all programs" $ addName "Open shell prompt" $ spawn "rofi -show drun -matching fuzzy -show-icons -markup"),
-      ("M-n M-o", inMenu Programs "Open a file" $ addName "Open a file" $ spawn "rofi-files"),
-      ("M-n M-t", inMenu Programs "Terminal" $ addName "Spawn a terminal" $ spawn termSpawn),
-      ("M-n M-S-t", inMenu Programs "SSH.." $ addName "Spawn a terminal with SSH" $ spawn "rofi -show ssh -matching fuzzy"),
-      ("M-n M-f", inMenu Programs "File manager" $ addName "Spawn a file manager" $ spawn filemanagerSpawn),
-      ("M-n M-v", inMenu Programs "Editor" $ addName "Spawn an editor" $ spawn texteditorSpawn),
-      ("M-n M-b", inMenu Programs "Browser" $ addName "Spawn a browser" $ spawn browserSpawn),
-      ("M-n M-S-b", inMenu Programs "Browser (Private)" $ addName "Spawn a private browser" $ spawn browserSpawnPrivate),
-      ("M-n M-a", inMenu Programs "AI agent" $ addName "Spawn an AI agent" $ spawn agentSpawn),
-      ("M-n M-c", inMenu Programs "Camera" $ addName "Spawn a camera view" $ spawn camviewSpawn),
-      ("M-n M-w", inMenu Programs "Notebook" $ addName "Spawn a notebook" $ spawn "rnote"),
-      ("M-n M-r", inMenu Programs "Calculator" $ addName "Spawn a calculator" $ spawn calculatorSpawn)
+      [ ("M-n M-n", inMenu Programs 0 "\xf03a" "See all programs" $ addName "Open shell prompt" $ spawn "rofi -show drun -matching fuzzy -show-icons -markup"),
+      ("M-n M-o", inMenu Programs 0 "\xf002" "Open a file" $ addName "Open a file" $ spawn "rofi-files"),
+      ("M-n M-t", inMenu Programs 1 "\xe795" "Terminal" $ addName "Spawn a terminal" $ spawn termSpawn),
+      ("M-n M-S-t", inMenu Programs 1 "\xe795" "SSH.." $ addName "Spawn a terminal with SSH" $ spawn "rofi -show ssh -matching fuzzy"),
+      ("M-n M-f", inMenu Programs 1 "\xf07b" "File manager" $ addName "Spawn a file manager" $ spawn filemanagerSpawn),
+      ("M-n M-b", inMenu Programs 1 "\xf059f" "Browser" $ addName "Spawn a browser" $ spawn browserSpawn),
+      ("M-n M-S-b", inMenu Programs 1 "\xf059f" "Browser (Private)" $ addName "Spawn a private browser" $ spawn browserSpawnPrivate),
+      ("M-n M-v", inMenu Programs 2 "\xe62b" "Editor" $ addName "Spawn an editor" $ spawn texteditorSpawn),
+      ("M-n M-a", inMenu Programs 2 "\xf51b" "AI agent" $ addName "Spawn an AI agent" $ spawn agentSpawn),
+      ("M-n M-w", inMenu Programs 2 "\xf0f49" "Notebook" $ addName "Spawn a notebook" $ spawn "rnote"),
+      ("M-n M-r", inMenu Programs 2 "\xf1ec" "Calculator" $ addName "Spawn a calculator" $ spawn calculatorSpawn),
+      ("M-n M-c", inMenu Programs 2 "\xf0100" "Camera" $ addName "Spawn a camera view" $ spawn camviewSpawn)
       ]),
       ("Floating Windows",
       [ ("M-f M-t", addName "Tile floating window" $ withFocused $ windows . W.sink),
@@ -250,10 +251,10 @@ escapeMarkup = concatMap $ \case
 exportMenuManifest :: IO ()
 exportMenuManifest = do
     let menuManifest = unlines
-            [ intercalate "\t" [show page, binding, label]
+            [ intercalate "\t" [show page, show group, binding, icon, label]
             | (_, actions) <- myKeyGroups
             , (binding, action) <- actions
-            , Just (MenuEntry page label) <- [menuEntry action]
+            , Just (MenuEntry page group icon label) <- [menuEntry action]
             ]
     runtime <- getEnv "XDG_RUNTIME_DIR"
     let path = runtime </> "xmonad-menu.tsv"

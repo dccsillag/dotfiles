@@ -24,13 +24,21 @@ Singleton {
         for (const line of text.split(/\r?\n/)) {
             if (!line.trim()) continue
             const fields = line.split("\t")
-            const [page, binding, label] = fields
-            if (fields.length !== 3 || !Array.isArray(result[page]) || !label.trim() || !translate(binding)) {
+            // Older manifests omitted the icon, then the group ID.
+            if (fields.length === 3) fields.splice(2, 0, "")
+            if (fields.length === 4) fields.splice(1, 0, "0")
+            const [page, group, binding, icon, label] = fields
+            if (fields.length !== 5 || !Array.isArray(result[page]) || !/^-?\d+$/.test(group)
+                    || !Number.isSafeInteger(Number(group)) || !label.trim() || !translate(binding)) {
                 console.warn("Skipping invalid XMonad menu entry:", line)
                 continue
             }
-            result[page].push({ binding, label })
+            const entries = result[page]
+            entries.push({ group: Number(group), order: entries.length, binding, icon: icon.trim(), label })
         }
+        // Break ties by TSV order rather than relying on the runtime's sort stability.
+        for (const page in result)
+            result[page].sort((a, b) => a.group - b.group || a.order - b.order)
         return result
     }
 
