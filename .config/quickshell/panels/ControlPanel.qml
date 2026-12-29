@@ -48,8 +48,11 @@ Item {
     function handleKey(event) {
         if (event.modifiers & (Qt.MetaModifier | Qt.AltModifier)) return false
         if (event.modifiers & Qt.ControlModifier) return menu ? menu.handleKey(event) : false
-        if (event.text === "J" || event.text === "K") {
-            select(cursor + (event.text === "J" ? 1 : -1))
+        const tab = event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab
+        if (tab || event.text === "J" || event.text === "K") {
+            const backwards = tab ? event.key === Qt.Key_Backtab || (event.modifiers & Qt.ShiftModifier)
+                                  : event.text === "K"
+            select(cursor + (backwards ? -1 : 1))
             return true
         }
         const shortcut = pages.findIndex(p => p.key === event.text)

@@ -13,6 +13,7 @@ ListView {
     spacing: 6
     boundsBehavior: Flickable.StopAtBounds
     ScrollBar.vertical: ControlScrollBar {}
+    ListWheel { viewport: view }
     ControlEmpty {
         parent: view
         anchors.fill: parent

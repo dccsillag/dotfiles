@@ -9,12 +9,20 @@ Item {
     required property ScreenInfo info
     required property bool showCursor
 
+    property bool selected: false
+    property bool pendingG: false
+    onShowCursorChanged: { selected = false; pendingG = false }
+
     function handleKey(event) {
         const key = event.key
         if (!info.device) return false
-        else if (key === Qt.Key_Left || event.text === "h") info.setBrightness(info.brightness - 5)
+        const secondG = pendingG
+        pendingG = false
+        if (event.text === "g" && !secondG) { pendingG = true; return true }
+        if (key === Qt.Key_Left || event.text === "h") info.setBrightness(info.brightness - 5)
         else if (key === Qt.Key_Right || event.text === "l") info.setBrightness(info.brightness + 5)
-        else return false
+        else if (key !== Qt.Key_Up && key !== Qt.Key_Down && !["j", "k", "g", "G"].includes(event.text)) return false
+        selected = true
         return true
     }
 
@@ -59,7 +67,7 @@ Item {
             y: 48; width: list.rowWidth; height: 52
             visible: !!page.info.device
             radius: Theme.innerRadius
-            color: page.showCursor ? Theme.controlSelection : "transparent"
+            color: page.selected ? Theme.controlSelection : "transparent"
             PanelText {
                 width: Theme.controlIconWidth; height: parent.height
                 horizontalAlignment: Text.AlignHCenter
@@ -71,8 +79,8 @@ Item {
                 x: Theme.controlIconWidth; width: level.x - x - 8
                 from: 1
                 value: page.info.brightness
-                selected: page.showCursor
-                onMoved: page.info.setBrightness(value)
+                selected: page.selected
+                onMoved: { page.selected = true; page.info.setBrightness(value) }
             }
             PanelText {
                 id: level

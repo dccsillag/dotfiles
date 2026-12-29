@@ -47,7 +47,25 @@ Item {
         }
     }
     readonly property bool needProfiles: browsing && available && powered
-    onNeedProfilesChanged: if (needProfiles) saved.running = true
+    readonly property bool scanning: needProfiles && scan.running
+    property bool scanFailed: false
+    onNeedProfilesChanged: {
+        if (!needProfiles) return
+        saved.running = true
+        scanFailed = false
+        scan.running = true
+    }
+    // Unlike `wifi rescan`, `wifi list --rescan yes` waits for results.
+    // Re-read the cache afterwards using the usual adapter and radio checks.
+    Process {
+        id: scan
+        command: ["nmcli", "--wait", "15", "-g", "SIGNAL", "device", "wifi", "list",
+                  "ifname", info.snapshot.iface ?? "", "--rescan", "yes"]
+        onExited: code => {
+            info.scanFailed = code !== 0
+            status.running = true
+        }
+    }
     Process {
         id: saved
         command: ["bash", info.script, "profiles"]

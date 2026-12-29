@@ -11,14 +11,17 @@ Item {
     required property bool showCursor
 
     // A lost selection must not turn the next Enter into a radio toggle.
-    property bool radioSelected: true
+    property bool radioSelected: false
     property BluetoothDevice selected: null
     property bool pendingG: false
     readonly property int index: info.devices.indexOf(selected)
     property bool waitingForRows: false
     onShowCursorChanged: {
         pendingG = false
-        if (showCursor) select(0)
+        waitingForRows = false
+        radioSelected = false
+        selected = null
+        if (showCursor) list.positionViewAtBeginning()
     }
     onIndexChanged: if (index >= 0) Qt.callLater(reveal)
 
@@ -44,9 +47,9 @@ Item {
         const secondG = pendingG
         pendingG = false
         if (event.key === Qt.Key_Down || event.text === "j") select(index + 1)
-        else if (event.key === Qt.Key_Up || event.text === "k") select(index - 1)
+        else if (event.key === Qt.Key_Up || event.text === "k") select(index < 0 && !radioSelected ? 0 : index - 1)
         else if (event.text === "g") {
-            if (secondG) select(-1)
+            if (secondG) select(0)
             else pendingG = true
         } else if (event.text === "G") select(info.devices.length - 1)
         else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) {

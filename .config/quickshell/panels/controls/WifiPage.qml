@@ -11,7 +11,7 @@ Item {
 
     // A lost selection is not the radio: a vanished network must never make
     // the next Enter turn Wi-Fi off. SSIDs are nonempty in the visible list.
-    property bool radioSelected: true
+    property bool radioSelected: false
     property string selected: ""
     property bool pendingG: false
     readonly property int index: info.networks.findIndex(n => n.ssid === selected)
@@ -20,12 +20,13 @@ Item {
     property bool joining: false
     readonly property Item joinTarget: prompt.item?.keyTarget ?? null
     property bool waitingForRows: false
-    // Start on an alternative as before, but k can now reach the active row.
-    readonly property int firstNetwork: info.networks[0]?.active && info.networks.length > 1 ? 1 : 0
     onShowCursorChanged: {
         pendingG = false
-        if (showCursor) select(firstNetwork)
-        else joining = false
+        waitingForRows = false
+        radioSelected = false
+        selected = ""
+        joining = false
+        if (showCursor) list.positionViewAtBeginning()
     }
     function activate(network) {
         if (!network || info.busy) return
@@ -65,9 +66,9 @@ Item {
         const secondG = pendingG
         pendingG = false
         if (event.key === Qt.Key_Down || event.text === "j") select(index + 1)
-        else if (event.key === Qt.Key_Up || event.text === "k") select(index - 1)
+        else if (event.key === Qt.Key_Up || event.text === "k") select(index < 0 && !radioSelected ? 0 : index - 1)
         else if (event.text === "g") {
-            if (secondG) select(-1)
+            if (secondG) select(0)
             else pendingG = true
         } else if (event.text === "G") select(info.networks.length - 1)
         else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) {
@@ -106,6 +107,12 @@ Item {
         parent: overview
         hasSwitch: true
         title: "Wi-Fi"
+        BusySpinner {
+            anchors.right: parent.right
+            anchors.rightMargin: 76
+            y: 24
+            visible: page.info.scanning
+        }
         summary: page.info.available ? page.info.snapshot.iface + " · " + page.info.summary : page.info.summary
         selected: page.showCursor && page.radioSelected
         powered: page.info.powered
@@ -120,11 +127,13 @@ Item {
         model: page.info.networks
         emptyIcon: page.info.powered ? "󰤨" : "󰤭"
         emptyTitle: !page.info.available ? "Wi-Fi unavailable"
-            : !page.info.powered ? "Wi-Fi is off" : "No networks found"
+            : !page.info.powered ? "Wi-Fi is off"
+            : page.info.scanning ? "Scanning for networks…"
+            : page.info.scanFailed ? "Could not scan for networks" : "No networks found"
         emptyDetail: !page.info.available ? "Check the Wi-Fi adapter and NetworkManager service."
             : !page.info.powered ? "Turn on Wi-Fi to see available networks." : ""
         onModelChanged: {
-            if (page.showCursor && page.waitingForRows && page.info.networks.length) page.select(page.firstNetwork)
+            if (page.showCursor && page.waitingForRows && page.info.networks.length) page.select(0)
             Qt.callLater(page.reveal)
         }
         onMovementEnded: {

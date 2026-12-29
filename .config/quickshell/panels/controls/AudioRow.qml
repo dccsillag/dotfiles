@@ -82,7 +82,7 @@ Rectangle {
         }
         PanelText {
             x: icon.visible ? 30 : 0
-            width: destination.x - x - (destination.visible ? 16 : 0)
+            width: Math.max(0, parent.width - x - destination.paintedWidth - 16)
             height: parent.height
             text: row.stateInfo.label(row.node)
             color: row.muted ? Theme.inactive : Theme.text
@@ -91,9 +91,10 @@ Rectangle {
         PanelText {
             id: destination
             readonly property string outputName: row.stateInfo.outputLabel(row.node)
-            visible: !!outputName
+            // Keep a real layout width even while the page or delegate is hidden.
             anchors.right: parent.right
-            width: visible ? Math.min(implicitWidth, parent.width * 0.6) : 0
+            width: parent.width * 0.6
+            horizontalAlignment: Text.AlignRight
             height: parent.height
             text: outputName ? "→  " + outputName : ""
             font.pixelSize: Theme.small

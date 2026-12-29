@@ -201,9 +201,13 @@ Item {
             }
         }
     }
-    WheelHandler {
-        onWheel: event => {
-            if (event.angleDelta.y) table.scroll(event.angleDelta.y > 0 ? -3 : 3)
+    PanelWheel {
+        property real remainder: 0
+        onScroll: (pixels, angle) => {
+            remainder += pixels ? pixels / table.rowHeight : angle / 40
+            const steps = Math.trunc(remainder)
+            remainder -= steps
+            if (steps) table.scroll(-steps)
         }
     }
     PanelText {

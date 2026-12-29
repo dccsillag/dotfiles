@@ -17,7 +17,11 @@ Item {
     readonly property var inputs: devices.filter(n => !n.isSink || (n.type & PwNodeType.Source) !== 0)
     // In Quickshell AudioOutStream carries the Sink flag, capture carries Source.
     readonly property var streams: Pipewire.nodes.values.filter(n => n?.audio && n.isStream && n.isSink)
-    PwObjectTracker { objects: [sound.output, sound.input].concat(sound.streams) }
+    // Non-default outputs also need binding to resolve target.object serials.
+    PwObjectTracker { objects: [sound.input].concat(sound.outputs, sound.streams) }
+
+    // A stream can appear between the initial pactl snapshot and subscribe.
+    onStreamsChanged: if (server.backend === "pulse") refresh.restart()
 
     // Read on open, then coalesce external changes and stream moves. Ignore
     // client events: pactl itself creates a new client for each query.
@@ -33,6 +37,7 @@ Item {
         id: events
         command: ["env", "LC_ALL=C", "pactl", "subscribe"]
         running: sound.server.backend === "pulse"
+        onStarted: refresh.restart()
         stdout: SplitParser {
             onRead: line => {
                 if (/ on (server|sink|source|sink-input) #/.test(line) && !refresh.running) refresh.start()
@@ -80,11 +85,15 @@ Item {
     function outputLabel(stream) {
         if (!stream?.isStream) return ""
         const targets = AudioGraph.destinations(stream, Pipewire.links.values, outputs)
-        if (targets.length) return targets.map(n => label(n)).join(" · ")
+        if (targets.length) return targets.map(n => label(n) || "Output #" + n.id).join(" · ")
         const route = AudioGraph.pulseRoute(stream, server.routes)
-        if (!route) return "Route unavailable"
-        const sink = outputs.find(n => n.name === route.name)
-        return sink ? label(sink) : route.name
+        if (route) {
+            const sink = outputs.find(n => n.name === route.name)
+            return sink ? label(sink) || route.name : route.name
+        }
+        const target = AudioGraph.requestedOutput(stream, outputs)
+        if (target) return "Target: " + (label(target) || "Output #" + target.id)
+        return stream.ready ? "Route unavailable" : "Connecting…"
     }
 
     property string changeMessage: ""

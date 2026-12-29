@@ -49,6 +49,21 @@ function destinations(stream, links, outputs) {
     return found
 }
 
+// A paused or still-linking stream can have a requested device but no links.
+// target.object uses an object serial; the older node.target uses a node ID.
+function requestedOutput(stream, outputs) {
+    if (!stream.ready) return null
+    const props = stream.properties
+    const target = props["target.object"] ?? props["node.target"]
+    if (target == null || target === "") return null
+    const key = String(target)
+    return outputs.find(n => n.name === key) ?? outputs.find(n => {
+        if (props["target.object"] == null) return String(n.id) === key
+        const serial = n.ready ? n.properties["object.serial"] : null
+        return serial != null && String(serial) === key
+    }) ?? null
+}
+
 function pulseRoute(stream, routes) {
     const serial = stream.ready ? stream.properties["object.serial"] : null
     // Pulse indexes and PipeWire node IDs are different namespaces. Prefer

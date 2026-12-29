@@ -41,14 +41,14 @@ Flickable {
 
     function reset() {
         pendingG = false
-        currentIndex = count ? 0 : -1
+        currentIndex = -1
         cancelFlick()
         contentY = 0
     }
     onModelChanged: Qt.callLater(reset)
     onMovementEnded: {
         // Never leave Enter pointing at an off-screen action after mouse scrolling.
-        if (first >= 0 && (currentIndex < first || currentIndex > last)) currentIndex = first
+        if (currentIndex < first || currentIndex > last) currentIndex = -1
     }
 
     function handleKey(event) {
@@ -68,12 +68,17 @@ Flickable {
             if (!event.isAutoRepeat && currentIndex >= first && currentIndex <= last && model[currentIndex])
                 requested(model[currentIndex].binding)
             return true
-        } else if (event.key === Qt.Key_Down) ++next
+        } else if (currentIndex < 0 && (event.key === Qt.Key_Down || event.key === Qt.Key_Up
+                                       || event.text === "j" || event.text === "k")) next = first
+        else if (event.key === Qt.Key_Down) ++next
         else if (event.key === Qt.Key_Up) --next
         else switch (event.text) {
         case "j": ++next; break
         case "k": --next; break
-        case "g": if (secondG) next = 0; else pendingG = true; break
+        case "g":
+            if (!secondG) { pendingG = true; return true }
+            next = 0
+            break
         case "G": next = count - 1; break
         case "H": next = first; break
         case "M": next = Math.floor((first + last) / 2); break
@@ -90,6 +95,7 @@ Flickable {
     }
 
     ScrollBar.vertical: ControlScrollBar {}
+    ListWheel { viewport: list }
 
     // Reserve the same final-chord column for every binding on this page.
     FontMetrics { id: metrics; font.family: "monospace"; font.pixelSize: Theme.small }

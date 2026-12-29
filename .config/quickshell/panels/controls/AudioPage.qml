@@ -12,7 +12,7 @@ Item {
 
     // Device controls follow the system defaults. Mixer and picker selections
     // follow node objects, never row numbers (even if PipeWire reuses an ID).
-    property int section: 0 // output, input, applications
+    property int section: -1 // none, then output, input, applications
     property PwNode stream: null
     property bool picking: false
     property PwNode candidate: null
@@ -24,8 +24,10 @@ Item {
     readonly property int candidateIndex: devices.indexOf(candidate)
     readonly property PwNode target: section !== 2 ? currentDevice : streamIndex >= 0 ? stream : null
     onShowCursorChanged: {
-        if (showCursor) select(0)
-        else { picking = false; pendingG = false }
+        section = -1
+        stream = null
+        picking = false
+        pendingG = false
     }
 
     // Follow external changes until the user explicitly moves the cursor.
@@ -74,6 +76,7 @@ Item {
             if (secondG) select(0)
             else pendingG = true
         } else if (text === "G") select(picking ? devices.length - 1 : info.streams.length + 1)
+        else if (section < 0) return false
         else if (key === Qt.Key_Return || key === Qt.Key_Enter) {
             if (event.isAutoRepeat) return true
             if (picking) choose(candidate)
