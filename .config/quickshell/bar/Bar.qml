@@ -207,7 +207,15 @@ PanelWindow {
         Section {
             id: workspaceTarget
             alignment: Qt.AlignRight
-            panel: Component { WorkspacePanel { entries: workspace.entries } }
+            panel: Component {
+                WorkspacePanel {
+                    entries: workspace.entries
+                    onChosen: desktop => {
+                        details.dismiss()
+                        Quickshell.execDetached(["wmctrl", "-s", String(desktop)])
+                    }
+                }
+            }
             x: workspace.x
             width: workspace.width
             height: workspace.height

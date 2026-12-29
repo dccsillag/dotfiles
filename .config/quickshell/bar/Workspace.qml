@@ -68,11 +68,11 @@ Rectangle {
             const entries = []
             for (const line of output.split("\n")) {
                 // WA is either "N/A" (XMonad) or an origin followed by dimensions.
-                const match = line.match(/^\s*\d+\s+([*-])\s+.*?WA:\s+(?:N\/A|\S+\s+\d+x\d+)\s+(.+)$/)
+                const match = line.match(/^\s*(\d+)\s+([*-])\s+.*?WA:\s+(?:N\/A|\S+\s+\d+x\d+)\s+(.+)$/)
                 if (!match) continue
-                const name = match[2].trim()
-                const active = match[1] === "*"
-                entries.push({name, active})
+                const name = match[3].trim()
+                const active = match[2] === "*"
+                entries.push({desktop: Number(match[1]), name, active})
                 if (active) badge.showWorkspace(name)
             }
             badge.entries = entries
