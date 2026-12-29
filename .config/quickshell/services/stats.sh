@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# A single snapshot for the four sensor icons and BAT0. No persistent state.
+# A single snapshot for the bar and system panel. No persistent state.
 read -r _ user nice system idle wait irq softirq steal _ < /proc/stat
 busy=$((user + nice + system + irq + softirq + steal))
 total=$((busy + idle + wait))
@@ -24,6 +24,17 @@ for device in /sys/class/hwmon/hwmon*; do
     done
 done
 
+# Count physical interfaces only, so VPN and bridge traffic isn't counted twice.
+rx=0 tx=0 links=
+for net in /sys/class/net/*; do
+    [[ -e $net/device ]] || continue
+    read -r index < "$net/ifindex" || continue
+    read -r received < "$net/statistics/rx_bytes" || continue
+    read -r sent < "$net/statistics/tx_bytes" || continue
+    ((rx += received, tx += sent))
+    links+="$index,"
+done
+
 battery=/sys/class/power_supply/BAT0
 capacity=null
 status=Unknown
@@ -32,5 +43,5 @@ if [[ -r $battery/capacity && -r $battery/status ]]; then
     read -r status < "$battery/status" || status=Unknown
 fi
 
-printf '{"busy":%d,"total":%d,"mem":%d,"available":%d,"swap":%d,"free":%d,"temp":%s,"capacity":%s,"status":"%s"}\n' \
-    "$busy" "$total" "$mem" "$available" "$swap" "$free" "$temp" "$capacity" "$status"
+printf '{"busy":%d,"total":%d,"mem":%d,"available":%d,"swap":%d,"free":%d,"temp":%s,"capacity":%s,"status":"%s","rx":%d,"tx":%d,"links":"%s"}\n' \
+    "$busy" "$total" "$mem" "$available" "$swap" "$free" "$temp" "$capacity" "$status" "$rx" "$tx" "$links"
