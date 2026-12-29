@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Controls
 import qs
 import qs.components
 import qs.services
@@ -113,97 +112,44 @@ Item {
         canSwitch: page.info.available && !page.info.busy
         onToggled: { page.select(-1); page.toggleRadio() }
     }
-    PanelText {
-        parent: overview
-        x: 16; y: radio.height + 16
-        visible: !list.count
-        color: Theme.secondary
-        text: !page.info.available ? "Check the Wi-Fi adapter and NetworkManager service."
-            : !page.info.powered ? "Turn on Wi-Fi to see available networks."
-            : "No networks reported by NetworkManager."
-    }
-    ListView {
+    ControlList {
         id: list
         parent: overview
         y: radio.height; width: parent.width
         height: Math.max(0, parent.height - y - (errorText.visible ? 42 : 0))
         model: page.info.networks
-        clip: true
-        spacing: 6
-        boundsBehavior: Flickable.StopAtBounds
-        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+        emptyIcon: page.info.powered ? "󰤨" : "󰤭"
+        emptyTitle: !page.info.available ? "Wi-Fi unavailable"
+            : !page.info.powered ? "Wi-Fi is off" : "No networks found"
+        emptyDetail: !page.info.available ? "Check the Wi-Fi adapter and NetworkManager service."
+            : !page.info.powered ? "Turn on Wi-Fi to see available networks." : ""
         onModelChanged: {
             if (page.showCursor && page.waitingForRows && page.info.networks.length) page.select(page.firstNetwork)
             Qt.callLater(page.reveal)
         }
         onMovementEnded: {
             const row = itemAtIndex(page.index)
-            if (!row || row.y + row.height <= contentY || row.y >= contentY + height) page.selected = ""
+            if (!row || row.y + row.height <= contentY || row.y + row.header >= contentY + height) page.selected = ""
         }
-        delegate: Rectangle {
-            id: network
-            required property int index
+        delegate: ControlDeviceRow {
             required property var modelData
             readonly property bool known: page.info.profiles.has(modelData.ssid)
-            readonly property bool connecting: page.info.pending === modelData.ssid
-            readonly property bool actionable: !page.info.busy && (modelData.active ||
+            width: list.rowWidth
+            heading: connected ? "Connected" : !index || page.info.networks[index - 1]?.active ? "Available" : ""
+            connected: modelData.active
+            selected: page.showCursor && page.selected === modelData.ssid
+            pending: page.info.pending === modelData.ssid
+            available: !page.info.busy && (modelData.active ||
                 (!page.info.loadingProfiles && (known || modelData.mode !== "unsupported")))
-            width: list.width - (list.contentHeight > list.height ? 14 : 0)
-            height: 64
-            radius: Theme.innerRadius
-            color: page.showCursor && page.selected === modelData.ssid ? Qt.alpha(Theme.accent, 0.14)
-                   : hover.hovered ? Theme.lightCenter : "transparent"
-            PanelText {
-                width: 54; height: parent.height
-                horizontalAlignment: Text.AlignHCenter
-                font.family: Theme.icons; font.pixelSize: 21
-                color: network.modelData.active ? Theme.accent : Theme.secondary
-                text: network.modelData.signal >= 75 ? "󰤨" : network.modelData.signal >= 50 ? "󰤥"
-                    : network.modelData.signal >= 25 ? "󰤢" : "󰤟"
-            }
-            Column {
-                x: 56; width: strength.x - x - 12; spacing: 4
-                anchors.verticalCenter: parent.verticalCenter
-                PanelText {
-                    width: parent.width
-                    text: network.modelData.ssid
-                    color: network.modelData.active ? Theme.accent : Theme.text
-                }
-                PanelText {
-                    width: parent.width
-                    font.pixelSize: Theme.small; color: Theme.secondary
-                    text: (network.modelData.mode === "open" ? "Open" : network.modelData.security)
-                          + (network.known ? "  (known)" : "")
-                }
-            }
-            PanelText {
-                id: strength
-                anchors.right: action.left; anchors.rightMargin: 12
-                height: parent.height
-                font.pixelSize: Theme.small; color: Theme.secondary
-                text: network.modelData.signal + "%"
-            }
-            PanelText {
-                id: action
-                anchors.right: parent.right; anchors.rightMargin: 16
-                width: 134; height: parent.height
-                horizontalAlignment: Text.AlignRight
-                color: network.modelData.active || hover.hovered ? Theme.accent : network.actionable ? Theme.secondary : Theme.inactive
-                text: network.connecting ? (page.info.disconnecting ? "Disconnecting…" : "Connecting…")
-                    : network.modelData.active ? "Disconnect"
-                    : page.info.loadingProfiles ? "Checking…"
-                    : !network.known && network.modelData.mode === "unsupported" ? "Setup required" : "Connect"
-                BusySpinner {
-                    visible: network.connecting
-                    anchors.verticalCenter: parent.verticalCenter
-                    x: parent.width - parent.implicitWidth - width - 6
-                }
-            }
-            HoverHandler { id: hover; enabled: network.actionable; cursorShape: Qt.PointingHandCursor }
-            TapHandler {
-                enabled: network.actionable
-                onTapped: { page.select(network.index); page.activate(network.modelData) }
-            }
+            icon: modelData.signal >= 75 ? "󰤨" : modelData.signal >= 50 ? "󰤥"
+                : modelData.signal >= 25 ? "󰤢" : "󰤟"
+            title: modelData.ssid
+            subtitle: (modelData.mode === "open" ? "Open" : modelData.security) + (known ? "  (known)" : "")
+            metric: modelData.signal + "%"
+            action: pending ? (page.info.disconnecting ? "Disconnecting…" : "Connecting…")
+                : connected ? "Disconnect" : page.info.loadingProfiles ? "Checking…"
+                : !known && modelData.mode === "unsupported" ? "Setup required" : "Connect"
+            onActivated: { page.select(index); page.activate(modelData) }
         }
     }
     PanelText {

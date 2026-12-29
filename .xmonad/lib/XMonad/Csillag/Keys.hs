@@ -67,8 +67,8 @@ inMenu page group icon label action = action { menuEntry = Just $ MenuEntry page
 myKeyGroups :: [(String, [(String, NamedAction)])]
 myKeyGroups =
     [ ("Core",
-      [ ("M-S-/", addName "Show keybindings" showKeybindings),
-      ("M-r", addName "Restart XMonad" $ spawn "xmonad --restart"),
+      [ ("M-S-/", inMenu System 1 "\xf02d6" "Show XMonad keybindings" $ addName "Show keybindings" showKeybindings),
+      ("M-r", inMenu System 1 "\xf35e" "Restart XMonad" $ addName "Restart XMonad" $ spawn "xmonad --restart"),
       ("M-S-9", addName "Kill the compositor" $ spawn compositorKill),
       ("M-S-0", addName "Start the compositor" $ spawn compositorSpawn),
       ("M-S-8", addName "Restart quickshell" $ spawn "sh -c 'qs kill && qs'")

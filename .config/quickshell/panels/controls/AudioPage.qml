@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Controls
 import Quickshell.Services.Pipewire
 import qs
 import qs.components
@@ -19,7 +18,6 @@ Item {
     property PwNode candidate: null
     property bool movedInPicker: false
     property bool pendingG: false
-    property bool showHelp: false
     readonly property var devices: section === 1 ? info.inputs : info.outputs
     readonly property PwNode currentDevice: section === 1 ? info.input : info.output
     readonly property int streamIndex: info.streams.indexOf(stream)
@@ -27,7 +25,7 @@ Item {
     readonly property PwNode target: section !== 2 ? currentDevice : streamIndex >= 0 ? stream : null
     onShowCursorChanged: {
         if (showCursor) select(0)
-        else { picking = false; pendingG = false; showHelp = false }
+        else { picking = false; pendingG = false }
     }
 
     // Follow external changes until the user explicitly moves the cursor.
@@ -67,12 +65,8 @@ Item {
         const secondG = pendingG
         pendingG = false
         const index = picking ? candidateIndex : section < 2 ? section : streamIndex + 2
-        if (text === "?") {
-            if (!event.isAutoRepeat) {
-                showHelp = !showHelp
-                Qt.callLater(reveal)
-            }
-        } else if (key === Qt.Key_Escape && picking) picking = false
+        if (key === Qt.Key_Escape && picking) picking = false
+        else if (!info.online) return false
         else if (key === Qt.Key_Down || text === "j") select(index + 1)
         else if (key === Qt.Key_Up || text === "k")
             select(!picking && section === 2 && streamIndex < 0 ? 1 : index - 1)
@@ -117,71 +111,46 @@ Item {
         summary: page.info.online ? page.devices.length + " available" : "PipeWire unavailable"
         onBackRequested: page.picking = false
     }
-    component Hint: Row {
-        id: hint
-        required property string binding
-        required property string description
-        spacing: 7
-        Rectangle {
-            width: keyLabel.implicitWidth + 14; height: 24
-            radius: 5
-            color: Qt.alpha(Theme.text, 0.065)
-            PanelText {
-                id: keyLabel
-                anchors.centerIn: parent
-                text: hint.binding
-                font.family: "monospace"
-                font.pixelSize: Theme.small
-            }
-        }
-        PanelText { height: 24; text: hint.description; font.pixelSize: Theme.small; color: Theme.secondary }
-    }
-    Row {
-        id: hints
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: 4
-        anchors.horizontalCenter: parent.horizontalCenter
-        visible: page.showHelp
-        spacing: 14
-        Hint { binding: "j/k"; description: "Navigate" }
-        Hint { binding: "h/l"; description: "Volume" }
-        Hint { binding: "m"; description: "Toggle mute" }
-        Hint { binding: "Enter"; description: "Device" }
-        Hint { binding: "Esc"; description: "Back" }
+    ControlEmpty {
+        parent: overview
+        anchors.fill: parent
+        anchors.topMargin: header.height
+        visible: !page.info.online
+        icon: "󰖁"
+        title: "PipeWire unavailable"
+        detail: "Check that the PipeWire service is running."
     }
     Item {
         parent: overview
         anchors.fill: parent
         anchors.topMargin: header.height
-        anchors.bottomMargin: page.showHelp ? 50 : 0
-        Repeater {
-            model: 2
-            delegate: AudioRow {
-                required property int index
-                y: index * (height + 12)
-                width: page.width
-                deviceLabel: index ? "Input" : "Output"
-                node: index ? page.info.input : page.info.output
-                stateInfo: page.info
-                selected: page.showCursor && page.section === index
-                onInteracted: page.select(index)
-                onPickDevice: page.openPicker()
+        visible: page.info.online
+        Column {
+            id: deviceRows
+            width: parent.width - Theme.controlGutter
+            spacing: 12
+            Repeater {
+                model: 2
+                delegate: AudioRow {
+                    required property int index
+                    width: deviceRows.width
+                    deviceLabel: index ? "Input" : "Output"
+                    node: index ? page.info.input : page.info.output
+                    stateInfo: page.info
+                    selected: page.showCursor && page.section === index
+                    onInteracted: page.select(index)
+                    onPickDevice: page.openPicker()
+                }
             }
         }
-        Rectangle { y: 240; width: parent.width; height: 1; color: Theme.separator }
-        PanelText { x: 16; y: 260; text: "Applications"; font.bold: true; font.pixelSize: 18 }
-        PanelText {
-            x: 16; y: 304
-            visible: !mixer.count
-            color: Theme.secondary
-            text: page.info.online ? "No playback streams" : "PipeWire unavailable"
-        }
-        ListView {
+        Rectangle { id: divider; y: deviceRows.height + 16; width: parent.width; height: 1; color: Theme.separator }
+        ControlSection { id: apps; y: divider.y + 8; text: "Applications" }
+        ControlList {
             id: mixer
-            y: 296; width: parent.width; height: Math.max(0, parent.height - y)
-            clip: true
-            spacing: 8
-            boundsBehavior: Flickable.StopAtBounds
+            y: apps.y + apps.height; width: parent.width; height: Math.max(0, parent.height - y)
+            emptyIcon: "󰎆"
+            emptyTitle: "No playback streams"
+            emptyDetail: "Applications appear here when they play audio."
             model: page.info.streams
             onModelChanged: Qt.callLater(page.reveal)
             onMovementEnded: {
@@ -189,10 +158,9 @@ Item {
                 if (!row || row.y + row.height <= contentY || row.y >= contentY + height)
                     page.stream = null
             }
-            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
             delegate: AudioRow {
                 required property PwNode modelData
-                width: mixer.width - (mixer.contentHeight > mixer.height ? 14 : 0)
+                width: mixer.rowWidth
                 node: modelData
                 stateInfo: page.info
                 selected: page.showCursor && page.section === 2 && page.stream === node
@@ -207,16 +175,11 @@ Item {
         parent: picker
         anchors.fill: parent
         anchors.topMargin: pickerHeader.height
-        anchors.bottomMargin: page.showHelp ? 50 : 0
-        PanelText {
-            x: 16; y: 16; visible: !choices.count
-            text: page.info.online ? "No devices available" : "PipeWire unavailable"
-            color: Theme.secondary
-        }
-        ListView {
+        ControlList {
             id: choices
             anchors.fill: parent
-            clip: true
+            emptyIcon: page.section === 1 ? "󰍭" : "󰖁"
+            emptyTitle: page.info.online ? "No devices available" : "PipeWire unavailable"
             model: page.devices
             onModelChanged: Qt.callLater(page.reveal)
             onMovementEnded: {
@@ -224,16 +187,13 @@ Item {
                 if (!row || row.y + row.height <= contentY || row.y >= contentY + height)
                     page.candidate = null
             }
-            spacing: 6
-            boundsBehavior: Flickable.StopAtBounds
-            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
             delegate: Rectangle {
                 id: option
                 required property PwNode modelData
-                width: choices.width - 14; height: 64
+                width: choices.rowWidth; height: Theme.controlRow
                 radius: Theme.innerRadius
                 readonly property bool isDefault: !!modelData && page.currentDevice?.id === modelData.id
-                color: page.candidate === modelData ? Qt.alpha(Theme.accent, 0.16)
+                color: page.candidate === modelData ? Theme.controlSelection
                        : hover.hovered ? Theme.lightCenter : "transparent"
                 PanelText {
                     anchors.fill: parent

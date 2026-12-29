@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Controls
 import Quickshell.Bluetooth
 import qs
 import qs.components
@@ -66,25 +65,19 @@ Item {
         powered: page.info.powered
         onToggled: { page.select(-1); page.activate() }
     }
-    PanelText {
-        x: 16; y: list.y + 14; width: parent.width - 32
-        visible: !list.count
-        color: Theme.secondary
-        wrapMode: Text.WordWrap
-        text: !page.info.adapter ? "Check that BlueZ is running and a Bluetooth adapter is available."
-            : page.info.blocked ? "Unblock the Bluetooth radio before turning it on."
-            : page.info.changing ? page.info.summary
-            : !page.info.powered ? "Turn on Bluetooth to see paired devices."
-            : "No paired devices on this adapter."
-    }
-    ListView {
+    ControlList {
         id: list
         y: radio.height; width: parent.width
         height: Math.max(0, parent.height - y - (errorText.visible ? 42 : 0))
         model: page.info.devices
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
-        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+        emptyIcon: page.info.powered ? "󰂯" : "󰂲"
+        emptyTitle: !page.info.adapter ? "Bluetooth unavailable"
+            : page.info.blocked ? "Bluetooth is blocked"
+            : page.info.changing ? page.info.summary
+            : !page.info.powered ? "Bluetooth is off" : "No paired devices"
+        emptyDetail: !page.info.adapter ? "Check the Bluetooth adapter and the BlueZ service."
+            : page.info.blocked ? "Unblock the radio before turning it on."
+            : !page.info.changing && !page.info.powered ? "Turn on Bluetooth to see paired devices." : ""
         onModelChanged: {
             if (page.showCursor && page.waitingForRows && page.info.devices.length) page.select(0)
             Qt.callLater(page.reveal)
@@ -94,69 +87,23 @@ Item {
             if (!row || row.y + row.height <= contentY || row.y + row.header >= contentY + height)
                 page.selected = null
         }
-        delegate: Item {
-            id: entry
-            required property int index
+        delegate: ControlDeviceRow {
             required property BluetoothDevice modelData
-            readonly property int header: !index ? 42 : index === page.info.connectedCount ? 58 : 0
-            readonly property bool connected: !!modelData?.connected
-            readonly property bool available: page.info.canToggle(modelData)
-            width: list.width - (list.contentHeight > list.height ? 14 : 0)
-            height: header + 66
-            PanelText {
-                visible: entry.header > 0
-                x: 16; y: entry.header - 38; height: 28
-                text: entry.connected ? "Connected" : "Paired"
-                font.bold: true
-            }
-            Rectangle {
-                y: entry.header; width: entry.width; height: 60
-                radius: Theme.innerRadius
-                color: page.showCursor && page.selected === entry.modelData ? Qt.alpha(Theme.accent, 0.14)
-                       : hover.hovered ? Theme.lightCenter : "transparent"
-                PanelText {
-                    width: 54; height: parent.height
-                    horizontalAlignment: Text.AlignHCenter
-                    font.family: Theme.icons; font.pixelSize: 21
-                    color: entry.connected ? Theme.accent : Theme.secondary
-                    text: page.info.deviceIcon(entry.modelData)
-                }
-                PanelText {
-                    x: 56; width: battery.x - x - 10; height: parent.height
-                    text: page.info.label(entry.modelData)
-                    wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-                    maximumLineCount: 2
-                }
-                PanelText {
-                    id: battery
-                    anchors.right: action.left; anchors.rightMargin: 12
-                    height: parent.height
-                    font.pixelSize: Theme.small
-                    color: entry.modelData?.batteryAvailable && entry.modelData.battery < 0.2 ? Theme.medium : Theme.secondary
-                    text: entry.connected && entry.modelData?.batteryAvailable
-                        ? Math.round(entry.modelData.battery * 100) + "%" : ""
-                }
-                PanelText {
-                    id: action
-                    anchors.right: parent.right; anchors.rightMargin: 16
-                    width: 116; height: parent.height
-                    horizontalAlignment: Text.AlignRight
-                    color: !entry.available ? Theme.inactive : hover.hovered ? Theme.accent : Theme.secondary
-                    text: {
-                        const device = entry.modelData
-                        if (!device) return ""
-                        if (device.state === BluetoothDeviceState.Connecting) return "Connecting…"
-                        if (device.state === BluetoothDeviceState.Disconnecting) return "Disconnecting…"
-                        if (device.pairing) return "Pairing…"
-                        return entry.connected ? "Disconnect" : device.blocked ? "Blocked" : "Connect"
-                    }
-                }
-                HoverHandler { id: hover; enabled: entry.available; cursorShape: Qt.PointingHandCursor }
-                TapHandler {
-                    enabled: entry.available
-                    onTapped: { page.select(entry.index); page.activate() }
-                }
-            }
+            width: list.rowWidth
+            heading: !index || index === page.info.connectedCount ? (connected ? "Connected" : "Paired") : ""
+            connected: !!modelData?.connected
+            available: page.info.canToggle(modelData)
+            selected: page.showCursor && page.selected === modelData
+            icon: page.info.deviceIcon(modelData)
+            title: page.info.label(modelData)
+            metricColor: modelData?.batteryAvailable && modelData.battery < 0.2 ? Theme.medium : Theme.secondary
+            metric: connected && modelData?.batteryAvailable ? Math.round(modelData.battery * 100) + "%" : ""
+            readonly property bool connecting: modelData?.state === BluetoothDeviceState.Connecting
+            readonly property bool disconnecting: modelData?.state === BluetoothDeviceState.Disconnecting
+            pending: connecting || disconnecting || !!modelData?.pairing
+            action: !modelData ? "" : connecting ? "Connecting…" : disconnecting ? "Disconnecting…"
+                : modelData.pairing ? "Pairing…" : connected ? "Disconnect" : modelData.blocked ? "Blocked" : "Connect"
+            onActivated: { page.select(index); page.activate() }
         }
     }
     PanelText {

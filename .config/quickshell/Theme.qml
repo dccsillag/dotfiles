@@ -38,6 +38,10 @@ Singleton {
     readonly property int panelRadius: 16
     readonly property int joinRadius: 18
     readonly property int panelRow: 46
+    readonly property int controlRow: 64
+    readonly property int controlGutter: 14
+    readonly property int controlIconWidth: 56
+    readonly property color controlSelection: Qt.alpha(accent, 0.14)
     readonly property int iconPadding: 9 // 5px padding + 4px margin
     readonly property int radius: 12
     readonly property int innerRadius: 8

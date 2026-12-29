@@ -118,20 +118,13 @@ Column {
                         }
                     }
                 }
-                Rectangle {
+                KeyCap {
                     id: shortcut
                     anchors.right: parent.right
                     anchors.rightMargin: 18
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 24; height: 24; radius: 5
-                    color: Qt.alpha(Theme.text, 0.055)
-                    PanelText {
-                        anchors.centerIn: parent
-                        font.family: "monospace"
-                        font.pixelSize: Theme.small
-                        text: entry.modelData.key
-                        color: Theme.secondary
-                    }
+                    width: 24
+                    text: entry.modelData.key
                 }
                 HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: sidebar.chosen(entry.index) }

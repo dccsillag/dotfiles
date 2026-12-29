@@ -89,24 +89,7 @@ Flickable {
         return true
     }
 
-    ScrollBar.vertical: ScrollBar {
-        id: bar
-        policy: ScrollBar.AsNeeded
-        visible: size < 1
-        hoverEnabled: true
-        padding: 0
-        background: null
-        contentItem: Item {
-            implicitWidth: 12
-            Rectangle {
-                anchors.right: parent.right
-                height: parent.height
-                width: bar.hovered || bar.pressed ? 6 : 4
-                radius: width / 2
-                color: bar.pressed ? Theme.accent : bar.hovered ? Theme.secondary : Theme.inactive
-            }
-        }
-    }
+    ScrollBar.vertical: ControlScrollBar {}
 
     // Reserve the same final-chord column for every binding on this page.
     FontMetrics { id: metrics; font.family: "monospace"; font.pixelSize: Theme.small }
@@ -114,11 +97,13 @@ Flickable {
         const chord = entry.binding.trim().split(/\s+/).pop()
         return Math.max(width, Math.ceil(metrics.advanceWidth(chord)))
     }, 0)
-    PanelText {
+    ControlEmpty {
+        parent: list
+        anchors.fill: parent
         visible: list.count === 0
-        height: list.rowHeight
-        color: Theme.secondary
-        text: "No actions configured"
+        icon: "󰌌"
+        title: "No actions configured"
+        detail: "No XMonad bindings for " + list.page + "."
     }
     Repeater { model: list.model; delegate: ActionRow {} }
 
@@ -129,10 +114,10 @@ Flickable {
         readonly property bool selected: list.showCursor && index === list.currentIndex
         readonly property var chords: modelData.binding.trim().split(/\s+/)
         y: list.tops[index]
-        width: list.width - (list.contentHeight > list.height ? 14 : 0)
+        width: list.width - Theme.controlGutter
         height: list.rowHeight
         radius: Theme.innerRadius
-        color: selected ? Qt.alpha(Theme.accent, 0.16)
+        color: selected ? Theme.controlSelection
                : hover.hovered ? Theme.lightCenter : "transparent"
         PanelText {
             width: 40
@@ -164,12 +149,10 @@ Flickable {
                 color: Theme.inactive
                 text: row.chords.slice(0, -1).join(" ")
             }
-            PanelText {
-                width: list.chordWidth
-                height: parent.height
-                font: metrics.font
-                horizontalAlignment: Text.AlignRight
-                color: row.selected ? Theme.text : Theme.secondary
+            KeyCap {
+                width: Math.max(24, list.chordWidth + 14)
+                anchors.verticalCenter: parent.verticalCenter
+                highlighted: row.selected
                 text: row.chords[row.chords.length - 1]
             }
         }

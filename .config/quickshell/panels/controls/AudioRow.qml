@@ -19,8 +19,8 @@ Rectangle {
     signal interacted()
     signal pickDevice()
 
-    height: device ? 104 : 78
-    color: selected ? Qt.alpha(muted ? Theme.text : Theme.accent, 0.14)
+    height: device ? 112 : 78
+    color: selected ? (muted ? Qt.alpha(Theme.text, 0.14) : Theme.controlSelection)
                     : hover.hovered ? Theme.lightCenter : "transparent"
     radius: Theme.innerRadius
     HoverHandler { id: hover }
@@ -30,16 +30,16 @@ Rectangle {
     PanelText {
         id: heading
         visible: row.device
-        x: 16; y: 6; height: 50
+        x: 16; y: 12; height: 50
         text: row.deviceLabel
         font.pixelSize: 18
         font.bold: true
-        color: row.muted ? Theme.inactive : row.selected ? Theme.accent : Theme.text
+        color: row.muted ? Theme.inactive : Theme.text
     }
     Rectangle {
         visible: row.device
         x: 100; y: heading.y; height: heading.height
-        width: parent.width - x - 14
+        width: parent.width - x - 16
         radius: Theme.innerRadius
         color: Qt.alpha(Theme.text, pickerHover.hovered ? 0.10 : 0.045)
         PanelText {
@@ -119,8 +119,8 @@ Rectangle {
     }
     ControlSlider {
         id: slider
-        x: 56; width: level.x - x - 8
-        y: parent.height - height - 7
+        x: Theme.controlIconWidth; width: level.x - x - 8
+        y: parent.height - height - (row.device ? 9 : 7)
         enabled: !!row.audio
         selected: row.selected
         fillColor: row.muted ? Theme.inactive : Theme.accent

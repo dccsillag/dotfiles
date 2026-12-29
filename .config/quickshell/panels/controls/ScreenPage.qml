@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Controls
 import qs
 import qs.components
 import qs.services
@@ -24,77 +23,68 @@ Item {
         title: "Screen"
         summary: page.info.displays.length === 1 ? "1 connected display" : page.info.displays.length + " connected displays"
     }
-    ListView {
+    ControlList {
         id: list
         y: screenHeader.height
         width: parent.width
-        height: Math.max(0, Math.min(contentHeight, page.height - y - footer.height - 24))
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
+        readonly property real availableHeight: page.height - y - footer.height - 16
+        height: count ? Math.min(count * Theme.controlRow + (count - 1) * spacing, availableHeight) : availableHeight
         model: page.info.displays
-        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
-        delegate: Item {
-            id: display
-            required property int index
+        emptyIcon: "󰍹"
+        emptyTitle: page.info.displayStatus
+        delegate: ControlDeviceRow {
             required property var modelData
-            width: list.width - 12; height: 68
-            PanelText {
-                width: 46; height: parent.height
-                horizontalAlignment: Text.AlignHCenter
-                text: String(display.index + 1).padStart(2, "0")
-                font.pixelSize: Theme.small
-                color: Theme.accent
-            }
-            Column {
-                x: 52; width: parent.width - x
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 5
-                PanelText { width: parent.width; text: display.modelData.name || display.modelData.connector }
-                PanelText {
-                    visible: !!display.modelData.name
-                    width: parent.width
-                    text: display.modelData.connector
-                    font.pixelSize: Theme.small
-                    color: Theme.secondary
-                }
-            }
+            width: list.rowWidth
+            icon: /^(eDP|LVDS|DSI)/i.test(modelData.connector) ? "󰌢" : "󰍹"
+            title: modelData.name || modelData.connector
+            subtitle: modelData.name ? modelData.connector : ""
         }
-    }
-    PanelText {
-        y: list.y; height: 44
-        visible: !list.count
-        text: page.info.displayStatus
-        color: Theme.secondary
     }
     Item {
         id: footer
-        y: Math.min(page.height - height, list.y + Math.max(68, list.height) + 24)
+        y: list.y + list.height + 16
         width: parent.width
         height: visible ? 142 : 0
         visible: !!page.info.device || !!page.info.backlightStatus
         Rectangle { width: parent.width; height: 1; color: Theme.separator }
-        PanelText { y: 24; text: "Brightness"; font.pixelSize: 18; font.bold: true }
-        PanelText {
-            y: 24; anchors.right: parent.right
-            text: page.info.device ? page.info.brightness + "%" : ""
-            color: Theme.secondary
+        ControlSection { y: 8; text: "Brightness"; visible: !!page.info.device }
+        ControlEmpty {
+            anchors.fill: parent
+            visible: !page.info.device
+            icon: "󰃠"
+            title: "Brightness unavailable"
+            detail: page.info.backlightStatus
         }
         Rectangle {
-            y: 60; width: parent.width; height: 44
+            y: 48; width: list.rowWidth; height: 52
             visible: !!page.info.device
             radius: Theme.innerRadius
-            color: page.showCursor ? Qt.alpha(Theme.accent, 0.16) : "transparent"
+            color: page.showCursor ? Theme.controlSelection : "transparent"
+            PanelText {
+                width: Theme.controlIconWidth; height: parent.height
+                horizontalAlignment: Text.AlignHCenter
+                font.family: Theme.icons; font.pixelSize: 20
+                text: "󰃠"
+            }
             ControlSlider {
-                anchors.fill: parent
-                anchors.margins: 4
+                anchors.verticalCenter: parent.verticalCenter
+                x: Theme.controlIconWidth; width: level.x - x - 8
                 from: 1
                 value: page.info.brightness
                 selected: page.showCursor
                 onMoved: page.info.setBrightness(value)
             }
+            PanelText {
+                id: level
+                anchors.right: parent.right; anchors.rightMargin: 16
+                horizontalAlignment: Text.AlignRight
+                width: 54; height: parent.height
+                text: page.info.brightness + "%"
+            }
         }
         PanelText {
-            y: page.info.device ? 112 : 56
+            visible: !!page.info.device
+            x: 16; y: 112
             text: page.info.backlightStatus
             color: Theme.secondary
         }
