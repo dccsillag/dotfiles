@@ -238,17 +238,12 @@ PanelWindow {
             id: workspaceTarget
             alignment: Qt.AlignRight
             panel: Component {
-                WorkspacePanel {
-                    // XMonad parks hidden named scratchpads on NSP.
-                    entries: workspace.entries.filter(entry => entry.name !== "NSP")
+                ControlPanel {
+                    availableWidth: strip.width - details.gutter
                     onActionRequested: binding => {
                         if (details.pendingBinding) return
                         details.pendingBinding = binding
                         details.dismiss()
-                    }
-                    onChosen: desktop => {
-                        details.dismiss()
-                        Quickshell.execDetached(["wmctrl", "-s", String(desktop)])
                     }
                 }
             }

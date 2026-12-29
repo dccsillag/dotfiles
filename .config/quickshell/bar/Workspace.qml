@@ -6,7 +6,6 @@ Rectangle {
     id: badge
     property real progress: 1
     property real startWidth: 0
-    property var entries: []
 
     // Make room early when expanding and keep it until late when shrinking.
     readonly property real resizeProgress: implicitWidth > startWidth
@@ -65,17 +64,14 @@ Rectangle {
         onSample: output => {
             if (!output || output === lastOutput) return
             lastOutput = output
-            const entries = []
             for (const line of output.split("\n")) {
                 // WA is either "N/A" (XMonad) or an origin followed by dimensions.
                 const match = line.match(/^\s*(\d+)\s+([*-])\s+.*?WA:\s+(?:N\/A|\S+\s+\d+x\d+)\s+(.+)$/)
-                if (!match) continue
-                const name = match[3].trim()
-                const active = match[2] === "*"
-                entries.push({desktop: Number(match[1]), name, active})
-                if (active) badge.showWorkspace(name)
+                if (match && match[2] === "*") {
+                    badge.showWorkspace(match[3].trim())
+                    break
+                }
             }
-            badge.entries = entries
         }
     }
 }

@@ -11,8 +11,9 @@ Flickable {
     readonly property var model: XMonad.pages[page] ?? []
     readonly property int count: model.length
     readonly property bool hasIcons: model.some(entry => entry.icon)
-    readonly property int rowHeight: 34
-    readonly property int groupGap: 16
+    readonly property int rowHeight: 40
+    readonly property int groupGap: 20
+    property bool showCursor: true
     property int currentIndex: -1
     property bool pendingG: false
 
@@ -50,15 +51,6 @@ Flickable {
         if (first >= 0 && (currentIndex < first || currentIndex > last)) currentIndex = first
     }
 
-    function groupStart(step) {
-        const here = model[currentIndex]?.group
-        let i = currentIndex
-        while (model[i] && model[i].group === here) i += step
-        if (!model[i]) return currentIndex
-        while (i > 0 && model[i - 1].group === model[i].group) --i
-        return i
-    }
-
     function handleKey(event) {
         const half = Math.max(1, Math.floor(pageSize / 2))
         let next = currentIndex
@@ -81,8 +73,6 @@ Flickable {
         else switch (event.text) {
         case "j": ++next; break
         case "k": --next; break
-        case "J": next = groupStart(1); break
-        case "K": next = groupStart(-1); break
         case "g": if (secondG) next = 0; else pendingG = true; break
         case "G": next = count - 1; break
         case "H": next = first; break
@@ -136,7 +126,7 @@ Flickable {
         id: row
         required property int index
         required property var modelData
-        readonly property bool selected: index === list.currentIndex
+        readonly property bool selected: list.showCursor && index === list.currentIndex
         readonly property var chords: modelData.binding.trim().split(/\s+/)
         y: list.tops[index]
         width: list.width - (list.contentHeight > list.height ? 14 : 0)
