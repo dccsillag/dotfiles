@@ -40,6 +40,8 @@ Popup {
         host.presented = false
         trigger = section
         open()
+        // On X11, remapping a reused popup can leave it below XMonad's clients.
+        host.nativePopup?.raise()
     }
 
     onClosed: {
