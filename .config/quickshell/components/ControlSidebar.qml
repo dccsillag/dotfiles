@@ -8,6 +8,7 @@ Column {
     required property var pages
     required property string audioSummary
     required property BluetoothInfo bluetooth
+    required property WifiInfo wifi
     required property string screenSummary
     required property int current
     required property bool showCursor
@@ -23,7 +24,8 @@ Column {
             readonly property bool active: sidebar.current === index
             readonly property bool action: !!modelData.action
             readonly property bool isBluetooth: modelData.title === "Bluetooth"
-            readonly property bool dimmed: !!modelData.pending || (isBluetooth && (!sidebar.bluetooth.adapter || sidebar.bluetooth.blocked))
+            readonly property bool dimmed: isBluetooth ? (!sidebar.bluetooth.adapter || sidebar.bluetooth.blocked)
+                                           : modelData.title === "Wi-Fi" && !sidebar.wifi.available
             readonly property bool divider: action && !sidebar.pages[index - 1].action
             width: sidebar.width
             height: row.height + (divider ? Theme.panelPadding : 0)
@@ -75,6 +77,7 @@ Column {
                         maximumLineCount: 2
                         font.pixelSize: Theme.small
                         text: entry.modelData.title === "Audio" ? sidebar.audioSummary
+                            : entry.modelData.title === "Wi-Fi" ? sidebar.wifi.summary
                             : entry.modelData.title === "Screen" ? sidebar.screenSummary : ""
                         color: Theme.secondary
                     }

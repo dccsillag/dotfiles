@@ -16,7 +16,7 @@ Item {
     readonly property var pages: [
         { title: "Audio", icon: "󰕾", key: "a" },
         { title: "Bluetooth", icon: "󰂯", key: "b" },
-        { title: "Wi-Fi", icon: "󰤨", key: "w", pending: true },
+        { title: "Wi-Fi", icon: "󰤨", key: "w" },
         { title: "Screen", icon: "󰍹", key: "d" },
         { title: "Programs", icon: "󰀻", key: "n", action: true },
         { title: "Scratchpads", icon: "󰖲", key: "s", action: true },
@@ -50,7 +50,7 @@ Item {
         if (shortcut >= 0) {
             if (!event.isAutoRepeat) select(shortcut, true)
         } else if (inside) {
-            if (!menu && !pages[cursor].pending && activePage?.handleKey(event)) return true
+            if (!menu && activePage?.handleKey(event)) return true
             if (key === Qt.Key_Escape || (menu && (key === Qt.Key_Left || event.text === "h")))
                 inside = false
             else if (menu) return menu.handleKey(event)
@@ -66,10 +66,15 @@ Item {
         } else return false // Let the popup handle Esc and the bar handle Super chords.
         return true
     }
-    Keys.onPressed: event => { event.accepted = handleKey(event) }
+    // Forward editing keys before interpreting sidebar shortcuts. Even keys
+    // ignored by TextInput must not switch pages or activate another control.
+    readonly property bool joiningWifi: inside && page === "Wi-Fi" && !!activePage?.joining
+    Keys.forwardTo: joiningWifi && activePage.joinTarget ? [activePage.joinTarget] : []
+    Keys.onPressed: event => { event.accepted = joiningWifi || handleKey(event) }
 
     AudioState { id: sound }
     BluetoothInfo { id: bluetoothInfo }
+    WifiInfo { id: wifiInfo; browsing: panel.page === "Wi-Fi" }
     ScreenInfo { id: displays }
     Item {
         id: content
@@ -86,6 +91,7 @@ Item {
             pages: panel.pages
             audioSummary: sound.summary
             bluetooth: bluetoothInfo
+            wifi: wifiInfo
             screenSummary: displays.summary
             current: panel.cursor
             showCursor: !panel.inside
@@ -114,9 +120,17 @@ Item {
                     opacity: enabled ? 1 : 0
                     visible: opacity > 0
                     Behavior on opacity { NumberAnimation { duration: Motion.workspace } }
-                    sourceComponent: modelData.action ? actions : modelData.pending ? placeholder
-                                     : modelData.title === "Audio" ? audioControls
-                                     : modelData.title === "Bluetooth" ? bluetoothControls : displayControls
+                    sourceComponent: modelData.action ? actions : modelData.title === "Audio" ? audioControls
+                                     : modelData.title === "Bluetooth" ? bluetoothControls
+                                     : modelData.title === "Wi-Fi" ? wifiControls : displayControls
+                    Component {
+                        id: wifiControls
+                        WifiPage {
+                            info: wifiInfo
+                            showCursor: panel.inside && slot.enabled
+                            onInteracted: panel.inside = true
+                        }
+                    }
                     Component {
                         id: bluetoothControls
                         BluetoothPage {
@@ -147,26 +161,6 @@ Item {
                             page: slot.modelData.title
                             showCursor: panel.inside
                             onRequested: binding => panel.actionRequested(binding)
-                        }
-                    }
-                    Component {
-                        id: placeholder
-                        Item {
-                            Column {
-                                anchors.centerIn: parent
-                                spacing: 14
-                                PanelText {
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    font.family: Theme.icons
-                                    font.pixelSize: 36
-                                    color: Theme.inactive
-                                    text: slot.modelData.icon
-                                }
-                                PanelText {
-                                    color: Theme.secondary
-                                    text: slot.modelData.title + " controls not yet available"
-                                }
-                            }
                         }
                     }
                 }

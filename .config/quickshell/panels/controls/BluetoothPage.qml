@@ -49,41 +49,15 @@ Item {
         return true
     }
 
-    Rectangle {
+    RadioRow {
         id: radio
-        width: parent.width; height: 76
-        radius: Theme.innerRadius
-        color: page.showCursor && page.radioSelected ? Qt.alpha(Theme.accent, 0.14)
-               : powerHover.hovered ? Theme.lightCenter : "transparent"
-        Column {
-            x: 16; width: parent.width - 110; spacing: 4
-            anchors.verticalCenter: parent.verticalCenter
-            PanelText { text: "Bluetooth"; font.bold: true; font.pixelSize: 18 }
-            PanelText {
-                width: parent.width
-                color: Theme.secondary
-                font.pixelSize: Theme.small
-                text: page.info.adapter ? page.info.adapter.adapterId + " · " + page.info.summary : page.info.summary
-            }
-        }
-        Rectangle {
-            anchors.right: parent.right; anchors.rightMargin: 18
-            anchors.verticalCenter: parent.verticalCenter
-            width: 44; height: 24; radius: 12
-            opacity: page.info.canSwitch ? 1 : 0.45
-            color: page.info.powered ? Theme.accent : Theme.separator
-            Rectangle {
-                x: page.info.powered ? 23 : 3; y: 3
-                width: 18; height: 18; radius: 9
-                color: page.info.powered ? Theme.accentText : Theme.text
-                Behavior on x { NumberAnimation { duration: Motion.hover } }
-            }
-        }
-        HoverHandler { id: powerHover; enabled: page.info.canSwitch; cursorShape: Qt.PointingHandCursor }
-        TapHandler {
-            enabled: page.info.canSwitch
-            onTapped: { page.interacted(); page.select(-1); page.activate() }
-        }
+        width: parent.width
+        title: "Bluetooth"
+        summary: page.info.adapter ? page.info.adapter.adapterId + " · " + page.info.summary : page.info.summary
+        selected: page.showCursor && page.radioSelected
+        canSwitch: page.info.canSwitch
+        powered: page.info.powered
+        onToggled: { page.interacted(); page.select(-1); page.activate() }
     }
     Rectangle { y: radio.height + 20; width: parent.width; height: 1; color: Theme.separator }
     PanelText {
