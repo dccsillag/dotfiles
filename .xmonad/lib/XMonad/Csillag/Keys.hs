@@ -136,20 +136,20 @@ myKeyGroups =
       ("M-c", addName "Collapse or decollapse a window" $ withFocused $ sendMessage . toggleCollapsed)
       ]),
       ("Scratchpads",
-      [ ("M-s M-b", addName "Toggle scratchpad 'sysmon'" $ namedScratchpadAction myScratchpads "sysmon"),
-      ("M-s M-q", addName "Toggle scratchpad 'terminal'" $ namedScratchpadAction myScratchpads "terminal"),
-      ("M-s M-c", addName "Toggle scratchpad 'calendar'" $ namedScratchpadAction myScratchpads "calendar"),
-      ("M-s M-a", addName "Toggle scratchpad 'audio'" $ namedScratchpadAction myScratchpads "audio"),
-      ("M-s M-S-a", addName "Toggle scratchpad 'galaxybuds'" $ namedScratchpadAction myScratchpads "galaxybuds"),
-      ("M-s M-S-m", addName "Toggle scratchpad 'deezer'" $ namedScratchpadAction myScratchpads "deezer"),
-      ("M-s M-s", addName "Toggle scratchpad 'slack'" $ namedScratchpadAction myScratchpads "slack"),
-      ("M-s M-d", addName "Toggle scratchpad 'discord'" $ namedScratchpadAction myScratchpads "discord"),
-      ("M-s M-w", addName "Toggle scratchpad 'whatsapp'" $ namedScratchpadAction myScratchpads "whatsapp"),
-      ("M-s M-g", addName "Toggle scratchpad 'googlechat'" $ namedScratchpadAction myScratchpads "googlechat"),
-      ("M-s M-t", addName "Toggle scratchpad 'todos'" $ namedScratchpadAction myScratchpads "todos"),
-      ("M-s M-e", addName "Toggle scratchpad 'mail'" $ namedScratchpadAction myScratchpads "mail"),
-      ("M-s M-m", addName "Toggle scratchpad 'element'" $ namedScratchpadAction myScratchpads "element"),
-      ("M-s M-l", addName "Toggle scratchpad 'localsend'" $ namedScratchpadAction myScratchpads "localsend")
+      [ ("M-s M-b", inMenu Scratchpads 0 "\xf0379" "System monitor" $ addName "Toggle scratchpad 'sysmon'" $ namedScratchpadAction myScratchpads "sysmon"),
+      ("M-s M-a", inMenu Scratchpads 0 "\xf057e" "Audio settings" $ addName "Toggle scratchpad 'audio'" $ namedScratchpadAction myScratchpads "audio"),
+      ("M-s M-S-a", inMenu Scratchpads 0 "\xf057e" "Galaxy Buds settings" $ addName "Toggle scratchpad 'galaxybuds'" $ namedScratchpadAction myScratchpads "galaxybuds"),
+      ("M-s M-q", inMenu Scratchpads 1 "\xe795" "Terminal" $ addName "Toggle scratchpad 'terminal'" $ namedScratchpadAction myScratchpads "terminal"),
+      ("M-s M-c", inMenu Scratchpads 1 "\xf00ed" "Calendar" $ addName "Toggle scratchpad 'calendar'" $ namedScratchpadAction myScratchpads "calendar"),
+      ("M-s M-S-m", inMenu Scratchpads 1 "\xf001" "Deezer" $ addName "Toggle scratchpad 'deezer'" $ namedScratchpadAction myScratchpads "deezer"),
+      ("M-s M-t", inMenu Scratchpads 1 "\xf0ae" "TODOs" $ addName "Toggle scratchpad 'todos'" $ namedScratchpadAction myScratchpads "todos"),
+      ("M-s M-l", inMenu Scratchpads 1 "\xf1d8" "LocalSend" $ addName "Toggle scratchpad 'localsend'" $ namedScratchpadAction myScratchpads "localsend"),
+      ("M-s M-s", inMenu Scratchpads 2 "\xe8a4" "Slack" $ addName "Toggle scratchpad 'slack'" $ namedScratchpadAction myScratchpads "slack"),
+      ("M-s M-d", inMenu Scratchpads 2 "\xf1ff" "Discord" $ addName "Toggle scratchpad 'discord'" $ namedScratchpadAction myScratchpads "discord"),
+      ("M-s M-w", inMenu Scratchpads 2 "\xf232" "WhatsApp" $ addName "Toggle scratchpad 'whatsapp'" $ namedScratchpadAction myScratchpads "whatsapp"),
+      ("M-s M-g", inMenu Scratchpads 2 "\xf0ede" "Google Chat" $ addName "Toggle scratchpad 'googlechat'" $ namedScratchpadAction myScratchpads "googlechat"),
+      ("M-s M-e", inMenu Scratchpads 2 "\xf01ee" "Email" $ addName "Toggle scratchpad 'mail'" $ namedScratchpadAction myScratchpads "mail"),
+      ("M-s M-m", inMenu Scratchpads 2 "\xed5a" "Element" $ addName "Toggle scratchpad 'element'" $ namedScratchpadAction myScratchpads "element")
       ]),
       ("Passwords",
       [ ("M-p M-p", addName "Get a password" $ spawn "rofi-rbw -t password")
@@ -165,14 +165,12 @@ myKeyGroups =
       ("M-b M-b", addName "Change background" $ spawn ".xmonad/background-setter.sh choose")
       ]),
       ("System",
-      [ ("M-q M-S-q", addName "Quit XMonad" $ io exitSuccess),
-      ("M-q M-S-s", addName "Suspend" $ spawn "systemctl suspend"),
-      ("M-q M-S-h", addName "Hibernate" $ spawn "systemctl hibernate"),
-      ("M-q M-S-b", addName "Blank the screen" $ spawn "sleep 0.5; xset dpms force off"),
-      ("M-q M-l", addName "Lock" $ spawn "dm-tool lock"),
+      [ ("M-q M-S-b", inMenu System 0 "\xf0d90" "Blank the screen" $ addName "Blank the screen" $ spawn "sleep 0.5; xset dpms force off"),
+      ("M-q M-l", inMenu System 0 "\xf023" "Lock" $ addName "Lock" $ spawn "dm-tool lock"),
+      ("M-q M-S-q", inMenu System 0 "\xf0343" "Log out" $ addName "Log out" $ io exitSuccess),
+      ("M-q M-S-s", inMenu System 0 "\xf0904" "Suspend" $ addName "Suspend" $ spawn "systemctl suspend"),
+      ("M-q M-S-h", inMenu System 0 "\xf0904" "Hibernate" $ addName "Hibernate" $ spawn "systemctl hibernate"),
       ("M-q M-d", addName "Toggle 'do not disturb'" $ spawn "dunstctl set-paused toggle"),
-      ("M-q M-v M-u", addName "Enable VPN" $ mvpn "up"),
-      ("M-q M-v M-d", addName "Disable VPN" $ mvpn "down"),
       -- ("M-q M-w", addName "Manage Wi-Fi" $ spawn "rofi-network-manager"),
       ("M-q M-b", addName "Manage Bluetooth" $ spawn "rofi-bluetooth -i")
       ]),
@@ -291,14 +289,6 @@ changeScreenConfig = do
   maybe_profile_name <- gridselect csillagGridSelectConfig ((\x -> (x, x)) <$> profiles)
   case maybe_profile_name of
     Just profile_name -> spawn $ "autorandr --load " ++ profile_name
-    Nothing -> return ()
-
-mvpn :: String -> X ()
-mvpn action = do
-  vpns <- io $ listDirectory ".local/share/vpns"
-  maybe_vpn_name <- gridselect csillagGridSelectConfig ((\x -> (x, x)) <$> vpns)
-  case maybe_vpn_name of
-    Just vpn_name -> spawn $ "mvpn " ++ action ++ " " ++ vpn_name
     Nothing -> return ()
 
 changeKeyboard :: X ()
