@@ -99,7 +99,31 @@ Flickable {
         return true
     }
 
-    ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+    ScrollBar.vertical: ScrollBar {
+        id: bar
+        policy: ScrollBar.AsNeeded
+        visible: size < 1
+        hoverEnabled: true
+        padding: 0
+        background: null
+        contentItem: Item {
+            implicitWidth: 12
+            Rectangle {
+                anchors.right: parent.right
+                height: parent.height
+                width: bar.hovered || bar.pressed ? 6 : 4
+                radius: width / 2
+                color: bar.pressed ? Theme.accent : bar.hovered ? Theme.secondary : Theme.inactive
+            }
+        }
+    }
+
+    // Reserve the same final-chord column for every binding on this page.
+    FontMetrics { id: metrics; font.family: "monospace"; font.pixelSize: Theme.small }
+    readonly property real chordWidth: model.reduce((width, entry) => {
+        const chord = entry.binding.trim().split(/\s+/).pop()
+        return Math.max(width, Math.ceil(metrics.advanceWidth(chord)))
+    }, 0)
     PanelText {
         visible: list.count === 0
         height: list.rowHeight
@@ -113,6 +137,7 @@ Flickable {
         required property int index
         required property var modelData
         readonly property bool selected: index === list.currentIndex
+        readonly property var chords: modelData.binding.trim().split(/\s+/)
         y: list.tops[index]
         width: list.width - (list.contentHeight > list.height ? 14 : 0)
         height: list.rowHeight
@@ -135,14 +160,26 @@ Flickable {
             height: parent.height
             text: row.modelData.label
         }
-        PanelText {
+        Row {
             id: hint
             anchors.right: parent.right
             anchors.rightMargin: 12
             height: parent.height
-            color: Theme.secondary
-            font.pixelSize: Theme.small
-            text: row.modelData.binding
+            spacing: 8
+            PanelText {
+                height: parent.height
+                font: metrics.font
+                color: Theme.inactive
+                text: row.chords.slice(0, -1).join(" ")
+            }
+            PanelText {
+                width: list.chordWidth
+                height: parent.height
+                font: metrics.font
+                horizontalAlignment: Text.AlignRight
+                color: row.selected ? Theme.text : Theme.secondary
+                text: row.chords[row.chords.length - 1]
+            }
         }
         HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: list.requested(row.modelData.binding) }

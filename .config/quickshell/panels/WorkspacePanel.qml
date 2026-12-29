@@ -14,6 +14,11 @@ Item {
     clip: true
 
     property string page: ""
+    readonly property var openers: [
+        { title: "Programs", icon: "󰀻", shortcut: "n" },
+        { title: "Scratchpads", icon: "󰖲", shortcut: "s" },
+        { title: "System", icon: "󰒓", shortcut: "q" }
+    ]
     readonly property var activeMenu: page === "Programs" ? programs.list
                                       : page === "Scratchpads" ? scratchpads.list
                                       : page === "System" ? systemPage.list : null
@@ -53,15 +58,17 @@ Item {
         if (event.modifiers & (Qt.MetaModifier | Qt.AltModifier)) return false
         const key = event.key
         if (event.modifiers & Qt.ControlModifier) {
-            if (key === Qt.Key_P || key === Qt.Key_S || key === Qt.Key_Q) {
-                if (!event.isAutoRepeat)
-                    openPage(key === Qt.Key_P ? "Programs" : key === Qt.Key_S ? "Scratchpads" : "System")
-            } else if (activeMenu) return activeMenu.handleKey(event)
-            else if (key === Qt.Key_F || key === Qt.Key_B)
+            if (activeMenu) return activeMenu.handleKey(event)
+            if (key === Qt.Key_F || key === Qt.Key_B)
                 select(cursor + (key === Qt.Key_F ? pageSize : -pageSize))
             else if (key === Qt.Key_D || key === Qt.Key_U)
                 select(cursor + (key === Qt.Key_D ? 1 : -1) * Math.max(1, Math.floor(pageSize / 2)))
             else return false
+            return true
+        }
+        const opener = !editing && openers.find(item => item.shortcut === event.text)
+        if (opener) {
+            if (!event.isAutoRepeat) openPage(opener.title)
             return true
         }
         if (activeMenu) {
@@ -130,7 +137,8 @@ Item {
             anchors.rightMargin: action.back ? 12 : 36
             height: parent.height
             text: action.shortcut
-            color: Theme.secondary
+            font.family: "monospace"
+            color: hover.hovered ? Theme.accent : Theme.secondary
             font.pixelSize: Theme.small
         }
         PanelText {
@@ -168,9 +176,15 @@ Item {
     Page {
         id: menu
         title: ""
-        MenuRow { title: "Programs"; icon: "󰀻"; shortcut: "Ctrl+P" }
-        MenuRow { title: "Scratchpads"; icon: "󰖲"; shortcut: "Ctrl+S" }
-        MenuRow { title: "System"; icon: "󰒓"; shortcut: "Ctrl+Q" }
+        Repeater {
+            model: panel.openers
+            delegate: MenuRow {
+                required property var modelData
+                title: modelData.title
+                icon: modelData.icon
+                shortcut: modelData.shortcut
+            }
+        }
         Divider {}
         Item {
             width: panel.width
