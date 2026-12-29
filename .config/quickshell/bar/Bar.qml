@@ -78,7 +78,7 @@ PanelWindow {
                 anchors.verticalCenter: parent.verticalCenter
                 color: Theme.separator
             }
-            AiUsage { height: parent.height }
+            AiUsage { id: aiUsage; height: parent.height }
         }
 
         Row {
@@ -179,7 +179,12 @@ PanelWindow {
         Section {
             id: systemTarget
             alignment: Qt.AlignLeft
-            panel: Component { SystemPanel {} }
+            panel: Component {
+                SystemPanel {
+                    quota: aiUsage.quota
+                    availableWidth: strip.width - details.gutter
+                }
+            }
             // Both ends of the row already include icon padding.
             readonly property real outset: Theme.groupPadding - Theme.iconPadding
             anchors.left: leftGroup.left
