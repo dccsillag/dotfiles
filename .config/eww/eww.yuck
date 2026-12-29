@@ -187,6 +187,21 @@
          :interval "10000ms"
          `playerctl metadata --format '{{ (position * 100) / mpris:length }}'`)
 
+(defwindow donotdisturb
+           :monitor 0
+           :geometry (geometry :x "0px"
+                               :y "0px"
+                               :width "200px"
+                               :height "200px"
+                               :anchor "center center")
+           :stacking "fg"
+           :windowtype "dock"
+           :wm-ignore false
+           (osd :icon "" :value {donotdisturb-enabled == "true" ? 0 : 100}))  ; note that this gets switched because when we run this dunst probably hasn't updated yet
+(defpoll donotdisturb-enabled
+         :interval "10000ms"
+         `dunstctl is-paused`)
+
 ;; (defwindow low-battery
 ;;            :monitor 0
 ;;            :geometry (geometry :x "0px"

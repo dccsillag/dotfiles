@@ -83,7 +83,7 @@ PanelWindow {
 
         Row {
             id: centerGroup
-            // Center only the clock and battery. Privacy indicators grow to the right.
+            // Center only the clock and battery. Indicators sit outside on either side.
             x: Math.max(leftGroup.width, Math.min(Math.round((parent.width - width) / 2),
                         workspace.x - width))
             anchors.top: parent.top
@@ -101,6 +101,25 @@ PanelWindow {
                 }
             }
             Battery { id: battery; height: parent.height }
+        }
+
+        RevealText {
+            id: dnd
+            anchors.right: centerGroup.left
+            anchors.rightMargin: centerGroup.spacing
+            y: centerGroup.y
+            height: centerGroup.height
+
+            BarIcon {
+                height: parent.height
+                text: ""
+                color: Theme.medium
+            }
+            Poll {
+                interval: 1000
+                command: ["dunstctl", "is-paused"]
+                onSample: output => dnd.shown = output === "true"
+            }
         }
 
         Privacy {
@@ -211,8 +230,8 @@ PanelWindow {
             }
             anchors.left: centerGroup.left
             anchors.right: centerGroup.right
-            anchors.leftMargin: -Theme.groupPadding
-            // Stop halfway across the gap before the privacy indicators.
+            // Stop halfway across the gaps to adjacent indicators.
+            anchors.leftMargin: dnd.visible ? -centerGroup.spacing / 2 : -Theme.groupPadding
             anchors.rightMargin: battery.visible ? -centerGroup.spacing / 2 : -Theme.groupPadding
         }
         Section {
@@ -220,7 +239,8 @@ PanelWindow {
             alignment: Qt.AlignRight
             panel: Component {
                 WorkspacePanel {
-                    entries: workspace.entries
+                    // XMonad parks hidden named scratchpads on NSP.
+                    entries: workspace.entries.filter(entry => entry.name !== "NSP")
                     onActionRequested: binding => {
                         if (details.pendingBinding) return
                         details.pendingBinding = binding

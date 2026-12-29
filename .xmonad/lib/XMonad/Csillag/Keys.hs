@@ -170,7 +170,7 @@ myKeyGroups =
       ("M-q M-S-q", inMenu System 0 "\xf0343" "Log out" $ addName "Log out" $ io exitSuccess),
       ("M-q M-S-s", inMenu System 0 "\xf0904" "Suspend" $ addName "Suspend" $ spawn "systemctl suspend"),
       ("M-q M-S-h", inMenu System 0 "\xf0904" "Hibernate" $ addName "Hibernate" $ spawn "systemctl hibernate"),
-      ("M-q M-d", addName "Toggle 'do not disturb'" $ spawn "dunstctl set-paused toggle"),
+      ("M-q M-d", addName "Toggle 'do not disturb'" $ spawn "dunstctl set-paused toggle" >> spawnDoNotDisturbOSD),
       -- ("M-q M-w", addName "Manage Wi-Fi" $ spawn "rofi-network-manager"),
       ("M-q M-b", addName "Manage Bluetooth" $ spawn "rofi-bluetooth -i")
       ]),
@@ -323,6 +323,9 @@ spawnBrightnessOSD = spawn "eww open brightness --duration 1s"
 
 spawnPlayPauseOSD :: X ()
 spawnPlayPauseOSD = spawn "eww open playpause --duration 1s"
+
+spawnDoNotDisturbOSD :: X ()
+spawnDoNotDisturbOSD = spawn "eww open donotdisturb --duration 1s"
 
 getNumber :: String -> Double
 getNumber = read . takeWhile isDigit
