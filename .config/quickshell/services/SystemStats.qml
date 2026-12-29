@@ -20,14 +20,26 @@ Singleton {
         return total ? Math.round(100 * (total - free) / total) : 0
     }
 
+    function cpuLoad(previous, next) {
+        if (!previous) return null
+        const ticks = next.total - previous.total
+        const busy = next.busy - previous.busy
+        return ticks > 0 && busy >= 0 ? 100 * busy / ticks : null
+    }
+
     function record(next, now) {
         const elapsed = now - latest.time
-        const ticks = next.total - snapshot.total
         const continuous = elapsed > 0 && elapsed <= 3 * sampleMs
         const linked = continuous && next.links && next.links === snapshot.links
+        const cores = {}
+        if (continuous) {
+            for (const id in next.cores)
+                cores[id] = cpuLoad(snapshot.cores?.[id], next.cores[id])
+        }
         const point = {
             time: now,
-            cpu: continuous && ticks > 0 ? 100 * (next.busy - snapshot.busy) / ticks : null,
+            cpu: continuous ? cpuLoad(snapshot, next) : null,
+            cores: cores,
             ram: next.mem ? 100 * (next.mem - next.available) / next.mem : null,
             swap: next.swap ? 100 * (next.swap - next.free) / next.swap : null,
             temp: next.temp == null ? null : next.temp / 1000,

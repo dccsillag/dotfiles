@@ -9,7 +9,7 @@ Item {
     required property real availableWidth
     implicitWidth: Math.min(content.implicitWidth, availableWidth - 2 * Theme.panelPadding)
     implicitHeight: Math.ceil(content.implicitHeight * content.scale)
-    Keys.forwardTo: [graphs]
+    Keys.forwardTo: [processes, graphs]
 
     Row {
         id: content
@@ -30,6 +30,12 @@ Item {
             spacing: 24
             QuotaSummary { width: parent.width; quota: panel.quota }
             Connectivity { width: parent.width }
+            Rectangle { width: parent.width; height: 1; color: Theme.separator }
+            ProcessTable {
+                id: processes
+                width: parent.width
+                height: Math.max(0, graphs.implicitHeight - graphs.bottomPadding - y)
+            }
         }
     }
 }

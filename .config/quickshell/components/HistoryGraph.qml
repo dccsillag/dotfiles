@@ -24,6 +24,32 @@ Canvas {
         if (!samples.length) return
         const end = samples[samples.length - 1].time
 
+        function timeX(time) {
+            return 2 + (width - 4) * (1 - (end - time) / windowMs)
+        }
+        function valueY(value) {
+            return bottom - (bottom - 2) * Math.max(0, Math.min(1, value / ceiling))
+        }
+
+        if (metric === "cpu") {
+            // Stroke all logical CPUs once so overlapping lines stay subdued.
+            ctx.beginPath()
+            ctx.strokeStyle = Qt.rgba(lineColor.r, lineColor.g, lineColor.b, 0.16)
+            ctx.lineWidth = 1
+            for (let i = 1; i < samples.length; ++i) {
+                const prev = samples[i - 1], point = samples[i]
+                if (point.time - prev.time > 3 * SystemStats.sampleMs) continue
+                const x0 = timeX(prev.time), x1 = timeX(point.time)
+                for (const id in point.cores) {
+                    const a = prev.cores[id], b = point.cores[id]
+                    if (a == null || b == null) continue
+                    ctx.moveTo(x0, valueY(a))
+                    ctx.lineTo(x1, valueY(b))
+                }
+            }
+            ctx.stroke()
+        }
+
         function trace(key, ink) {
             const fill = ctx.createLinearGradient(0, 0, 0, bottom)
             fill.addColorStop(0, Qt.rgba(ink.r, ink.g, ink.b, 0.22))
@@ -35,8 +61,8 @@ Canvas {
             for (let i = 0; i < samples.length; ++i) {
                 const point = samples[i]
                 if (point[key] == null) continue
-                x = 2 + (width - 4) * (1 - (end - point.time) / windowMs)
-                y = bottom - (bottom - 2) * Math.max(0, Math.min(1, point[key] / ceiling))
+                x = timeX(point.time)
+                y = valueY(point[key])
                 if (start < 0) {
                     start = x
                     ctx.beginPath()
