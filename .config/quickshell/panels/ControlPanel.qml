@@ -8,12 +8,13 @@ import "controls"
 Item {
     id: panel
     required property real availableWidth
+    required property real availableHeight
     signal actionRequested(string binding)
-    implicitWidth: Math.min(content.width, availableWidth - 2 * Theme.panelPadding)
+    implicitWidth: Math.ceil(content.width * content.scale)
     implicitHeight: Math.ceil(content.height * content.scale)
 
     readonly property var pages: [
-        { title: "Audio", icon: "󰕾", key: "a", pending: true },
+        { title: "Audio", icon: "󰕾", key: "a" },
         { title: "Bluetooth", icon: "󰂯", key: "b", pending: true },
         { title: "Wi-Fi", icon: "󰤨", key: "w", pending: true },
         { title: "Screen", icon: "󰍹", key: "d" },
@@ -25,7 +26,7 @@ Item {
     property bool inside: false
     property bool pendingG: false
     readonly property string page: pages[cursor].title
-    readonly property var activePage: slots.itemAt(cursor)?.item ?? null
+    readonly property var activePage: cursor < slots.count ? slots.itemAt(cursor)?.item ?? null : null
     readonly property var menu: pages[cursor].action ? activePage : null
 
     function select(index, enter) {
@@ -49,6 +50,7 @@ Item {
         if (shortcut >= 0) {
             if (!event.isAutoRepeat) select(shortcut, true)
         } else if (inside) {
+            if (page === "Audio" && activePage?.handleKey(event)) return true
             if (key === Qt.Key_Escape || (menu && (key === Qt.Key_Left || event.text === "h")))
                 inside = false
             else if (menu) return menu.handleKey(event)
@@ -67,19 +69,22 @@ Item {
     }
     Keys.onPressed: event => { event.accepted = handleKey(event) }
 
+    AudioState { id: sound }
     ScreenInfo { id: displays }
     Item {
         id: content
-        width: 768
+        width: 960
         // DetailPanel supplies the other half of the bottom padding.
         height: sidebar.y + sidebar.implicitHeight + Theme.panelPadding / 2
         transformOrigin: Item.TopLeft
-        scale: panel.implicitWidth / width
+        scale: Math.min(1, (panel.availableWidth - 2 * Theme.panelPadding) / width,
+                        (panel.availableHeight - Theme.panelPadding / 2) / height)
         ControlSidebar {
             id: sidebar
             y: Theme.panelPadding
-            width: 252
+            width: 308
             pages: panel.pages
+            audioSummary: sound.summary
             screenSummary: displays.summary
             current: panel.cursor
             showCursor: !panel.inside
@@ -108,7 +113,16 @@ Item {
                     opacity: enabled ? 1 : 0
                     visible: opacity > 0
                     Behavior on opacity { NumberAnimation { duration: Motion.workspace } }
-                    sourceComponent: modelData.action ? actions : modelData.pending ? placeholder : displayControls
+                    sourceComponent: modelData.action ? actions : modelData.pending ? placeholder
+                                     : modelData.title === "Audio" ? audioControls : displayControls
+                    Component {
+                        id: audioControls
+                        AudioPage {
+                            info: sound
+                            showCursor: panel.inside && slot.enabled
+                            onInteracted: panel.inside = true
+                        }
+                    }
                     Component {
                         id: displayControls
                         ScreenPage {

@@ -5,11 +5,12 @@ import qs
 Column {
     id: sidebar
     required property var pages
+    required property string audioSummary
     required property string screenSummary
     required property int current
     required property bool showCursor
     signal chosen(int index)
-    spacing: 6
+    spacing: 8
 
     Repeater {
         model: sidebar.pages
@@ -32,7 +33,7 @@ Column {
                 id: row
                 anchors.bottom: parent.bottom
                 width: parent.width
-                height: entry.action ? 48 : 72
+                height: entry.action ? 58 : 86
                 radius: Theme.innerRadius
                 color: entry.active && sidebar.showCursor ? Qt.alpha(Theme.accent, 0.16)
                        : hover.hovered ? Theme.lightCenter : "transparent"
@@ -45,7 +46,7 @@ Column {
                     visible: entry.active && !sidebar.showCursor
                 }
                 PanelText {
-                    width: 56; height: parent.height
+                    width: 64; height: parent.height
                     horizontalAlignment: Text.AlignHCenter
                     font.family: Theme.icons
                     font.pixelSize: entry.action ? 18 : 23
@@ -53,7 +54,7 @@ Column {
                     color: entry.active ? Theme.accent : entry.modelData.pending ? Theme.inactive : Theme.secondary
                 }
                 Column {
-                    x: 58; width: shortcut.x - x - 10
+                    x: 66; width: shortcut.x - x - 12
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 5
                     PanelText {
@@ -64,17 +65,20 @@ Column {
                         font.bold: !entry.action
                     }
                     PanelText {
-                        visible: entry.modelData.title === "Screen"
+                        visible: !!text
                         width: parent.width
+                        wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                        maximumLineCount: 2
                         font.pixelSize: Theme.small
-                        text: sidebar.screenSummary
+                        text: entry.modelData.title === "Audio" ? sidebar.audioSummary
+                            : entry.modelData.title === "Screen" ? sidebar.screenSummary : ""
                         color: Theme.secondary
                     }
                 }
                 Rectangle {
                     id: shortcut
                     anchors.right: parent.right
-                    anchors.rightMargin: 14
+                    anchors.rightMargin: 18
                     anchors.verticalCenter: parent.verticalCenter
                     width: 24; height: 24; radius: 5
                     color: Qt.alpha(entry.active ? Theme.accent : Theme.text, entry.active ? 0.12 : 0.055)

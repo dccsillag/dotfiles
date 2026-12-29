@@ -8,6 +8,7 @@ import qs.panels
 import qs.services
 
 PanelWindow {
+    id: barWindow
     anchors { top: true; left: true; right: true }
     implicitHeight: 48 + 2 * Theme.marginY
     exclusiveZone: 49 // XMonad adds its own gaps below the strut.
@@ -240,6 +241,7 @@ PanelWindow {
             panel: Component {
                 ControlPanel {
                     availableWidth: strip.width - details.gutter
+                    availableHeight: (barWindow.screen?.height ?? 768) - strip.y - details.y - details.gutter
                     onActionRequested: binding => {
                         if (details.pendingBinding) return
                         details.pendingBinding = binding

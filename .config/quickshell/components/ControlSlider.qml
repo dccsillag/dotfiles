@@ -5,6 +5,7 @@ import qs
 Slider {
     id: control
     property bool selected: false
+    property color fillColor: Theme.accent
     focusPolicy: Qt.NoFocus // The popup forwards keys to the active page.
     implicitHeight: 36
     padding: 8
@@ -23,13 +24,13 @@ Slider {
             width: parent.width * control.visualPosition
             height: parent.height
             radius: parent.radius
-            color: Theme.accent
+            color: control.fillColor
         }
     }
     handle: Rectangle {
         x: control.leftPadding + control.visualPosition * (control.availableWidth - width)
         y: (control.height - height) / 2
         width: 14; height: 14; radius: 7
-        color: control.pressed || control.hovered || control.selected ? Theme.emphasis : Theme.accent
+        color: control.pressed || control.hovered || control.selected ? Theme.emphasis : control.fillColor
     }
 }

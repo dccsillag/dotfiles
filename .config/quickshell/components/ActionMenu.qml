@@ -11,8 +11,8 @@ Flickable {
     readonly property var model: XMonad.pages[page] ?? []
     readonly property int count: model.length
     readonly property bool hasIcons: model.some(entry => entry.icon)
-    readonly property int rowHeight: 40
-    readonly property int groupGap: 20
+    readonly property int rowHeight: Theme.panelRow
+    readonly property int groupGap: 24
     property bool showCursor: true
     property int currentIndex: -1
     property bool pendingG: false
@@ -148,6 +148,8 @@ Flickable {
             anchors.right: hint.left
             anchors.rightMargin: 12
             height: parent.height
+            wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+            maximumLineCount: 2
             text: row.modelData.label
         }
         Row {
