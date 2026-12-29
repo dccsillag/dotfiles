@@ -33,32 +33,24 @@ Item {
         function onCreated() { form.back() }
     }
 
+    ControlHeader {
+        id: header
+        back: true
+        title: "Wi-Fi"
+        summary: form.request?.ssid ?? ""
+        onBackRequested: form.back()
+    }
     Column {
-        x: 16; y: 16
+        x: 16; y: header.height + 16
         width: parent.width - 32
         spacing: 24
         PanelText {
-            text: "‹   Wi-Fi"
-            color: Theme.secondary
-            HoverHandler { cursorShape: Qt.PointingHandCursor }
-            TapHandler { onTapped: form.back() }
-        }
-        Column {
-            width: parent.width; spacing: 8
-            PanelText {
-                width: parent.width
-                text: form.request?.ssid ?? ""
-                font.pixelSize: 22; font.bold: true
-                wrapMode: Text.WrapAnywhere
-            }
-            PanelText {
-                width: parent.width
-                text: form.request?.uuid ? "The saved connection failed. Re-enter the network password to retry."
-                    : form.secured ? form.request.security + " · Enter the network password."
-                    : "This network is open. Your Wi-Fi traffic won’t be encrypted."
-                color: form.secured ? Theme.secondary : Theme.medium
-                wrapMode: Text.WordWrap
-            }
+            width: parent.width
+            text: form.request?.uuid ? "The saved connection failed. Re-enter the network password to retry."
+                : form.secured ? form.request.security + " · Enter the network password."
+                : "This network is open. Your Wi-Fi traffic won’t be encrypted."
+            color: form.secured ? Theme.secondary : Theme.medium
+            wrapMode: Text.WordWrap
         }
         Rectangle {
             visible: form.secured
@@ -74,6 +66,7 @@ Item {
             }
             TextInput {
                 id: password
+                onEnabledChanged: if (!enabled) clear()
                 anchors.fill: parent
                 anchors.leftMargin: 14; anchors.rightMargin: 14
                 verticalAlignment: TextInput.AlignVCenter

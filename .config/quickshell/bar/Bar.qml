@@ -139,6 +139,7 @@ PanelWindow {
         DetailPanel {
             id: details
             parent: strip
+            sidebarTab: trigger === workspaceTarget && panelItem ? panelItem.sidebarTab : Qt.rect(0, 0, 0, 0)
             y: strip.height + Theme.padding
             // The menu is unloaded on close. Retain only its binding until Qt
             // releases the popup's keyboard grab, then send it to XMonad.

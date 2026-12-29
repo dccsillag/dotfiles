@@ -13,6 +13,15 @@ Item {
     implicitWidth: Math.ceil(content.width * content.scale)
     implicitHeight: Math.ceil(content.height * content.scale)
 
+    // Pass the animated cutout to the popup so the tint reaches its rounded
+    // edges, including the padding outside the control panel's content clip.
+    property real tabTop: sidebar.activeTop
+    property real tabHeight: sidebar.activeHeight
+    Behavior on tabTop { NumberAnimation { duration: Motion.workspace; easing.type: Motion.workspaceCurve } }
+    Behavior on tabHeight { NumberAnimation { duration: Motion.workspace; easing.type: Motion.workspaceCurve } }
+    readonly property rect sidebarTab: Qt.rect(Theme.panelPadding, (sidebar.y + tabTop) * content.scale,
+                                               content.split * content.scale, tabHeight * content.scale)
+
     readonly property var pages: [
         { title: "Audio", icon: "󰕾", key: "a" },
         { title: "Bluetooth", icon: "󰂯", key: "b" },
@@ -23,16 +32,13 @@ Item {
         { title: "System", icon: "󰒓", key: "q", action: true }
     ]
     property int cursor: 0
-    property bool inside: false
-    property bool pendingG: false
     readonly property string page: pages[cursor].title
     readonly property var activePage: cursor < slots.count ? slots.itemAt(cursor)?.item ?? null : null
-    readonly property var menu: pages[cursor].action ? activePage : null
+    readonly property var menu: pages[cursor].action ? activePage?.list ?? null : null
 
-    function select(index, enter) {
-        pendingG = false
-        cursor = Math.max(0, Math.min(pages.length - 1, index))
-        inside = enter
+    function select(index) {
+        if (index < 0 || index >= pages.length) return
+        cursor = index
         if (menu) {
             XMonad.ensureLoaded()
             menu.reset()
@@ -41,34 +47,22 @@ Item {
 
     function handleKey(event) {
         if (event.modifiers & (Qt.MetaModifier | Qt.AltModifier)) return false
-        const key = event.key
-        const secondG = pendingG
-        pendingG = false
-        if (event.modifiers & Qt.ControlModifier)
-            return inside && menu ? menu.handleKey(event) : false
+        if (event.modifiers & Qt.ControlModifier) return menu ? menu.handleKey(event) : false
+        if (event.text === "J" || event.text === "K") {
+            select(cursor + (event.text === "J" ? 1 : -1))
+            return true
+        }
         const shortcut = pages.findIndex(p => p.key === event.text)
         if (shortcut >= 0) {
-            if (!event.isAutoRepeat) select(shortcut, true)
-        } else if (inside) {
-            if (!menu && activePage?.handleKey(event)) return true
-            if (key === Qt.Key_Escape || (menu && (key === Qt.Key_Left || event.text === "h")))
-                inside = false
-            else if (menu) return menu.handleKey(event)
-            else return false
-        } else if (key === Qt.Key_Down || event.text === "j") select(cursor + 1, false)
-        else if (key === Qt.Key_Up || event.text === "k") select(cursor - 1, false)
-        else if (key === Qt.Key_Right || key === Qt.Key_Return || key === Qt.Key_Enter || event.text === "l")
-            inside = true
-        else if (event.text === "G") select(pages.length - 1, false)
-        else if (event.text === "g") {
-            if (secondG) select(0, false)
-            else pendingG = true
-        } else return false // Let the popup handle Esc and the bar handle Super chords.
-        return true
+            if (!event.isAutoRepeat) select(shortcut)
+            return true
+        }
+        // Unhandled Escape falls through to the popup's close policy.
+        return menu ? menu.handleKey(event) : (activePage?.handleKey(event) ?? false)
     }
     // Forward editing keys before interpreting sidebar shortcuts. Even keys
     // ignored by TextInput must not switch pages or activate another control.
-    readonly property bool joiningWifi: inside && page === "Wi-Fi" && !!activePage?.joining
+    readonly property bool joiningWifi: page === "Wi-Fi" && !!activePage?.joining
     Keys.forwardTo: joiningWifi && activePage.joinTarget ? [activePage.joinTarget] : []
     Keys.onPressed: event => { event.accepted = joiningWifi || handleKey(event) }
 
@@ -79,6 +73,7 @@ Item {
     Item {
         id: content
         width: 960
+        readonly property real split: sidebar.width + Theme.panelPadding
         // DetailPanel supplies the other half of the bottom padding.
         height: sidebar.y + sidebar.implicitHeight + Theme.panelPadding / 2
         transformOrigin: Item.TopLeft
@@ -94,18 +89,10 @@ Item {
             wifi: wifiInfo
             screenSummary: displays.summary
             current: panel.cursor
-            showCursor: !panel.inside
-            onChosen: index => panel.select(index, true)
-        }
-        Rectangle {
-            id: divider
-            x: sidebar.width + Theme.panelPadding
-            y: sidebar.y
-            width: 1; height: sidebar.implicitHeight
-            color: Theme.separator
+            onChosen: index => panel.select(index)
         }
         Item {
-            x: divider.x + divider.width + Theme.panelPadding
+            x: content.split + Theme.panelPadding
             y: sidebar.y
             width: parent.width - x
             height: sidebar.implicitHeight
@@ -127,40 +114,49 @@ Item {
                         id: wifiControls
                         WifiPage {
                             info: wifiInfo
-                            showCursor: panel.inside && slot.enabled
-                            onInteracted: panel.inside = true
+                            showCursor: slot.enabled
                         }
                     }
                     Component {
                         id: bluetoothControls
                         BluetoothPage {
                             info: bluetoothInfo
-                            showCursor: panel.inside && slot.enabled
-                            onInteracted: panel.inside = true
+                            showCursor: slot.enabled
                         }
                     }
                     Component {
                         id: audioControls
                         AudioPage {
                             info: sound
-                            showCursor: panel.inside && slot.enabled
-                            onInteracted: panel.inside = true
+                            showCursor: slot.enabled
                         }
                     }
                     Component {
                         id: displayControls
                         ScreenPage {
                             info: displays
-                            showCursor: panel.inside
-                            onInteracted: panel.inside = true
+                            showCursor: slot.enabled
                         }
                     }
                     Component {
                         id: actions
-                        ActionMenu {
-                            page: slot.modelData.title
-                            showCursor: panel.inside
-                            onRequested: binding => panel.actionRequested(binding)
+                        Item {
+                            readonly property alias list: menuList
+                            ControlHeader {
+                                id: menuHeader
+                                title: slot.modelData.title
+                                readonly property string unit: title === "Programs" ? "application"
+                                                               : title === "Scratchpads" ? "scratchpad" : "action"
+                                summary: menuList.count + " " + unit + (menuList.count === 1 ? "" : "s")
+                            }
+                            ActionMenu {
+                                id: menuList
+                                y: menuHeader.height; width: parent.width
+                                height: Math.max(0, parent.height - y)
+                                page: slot.modelData.title
+                                showCursor: slot.enabled
+                                onRequested: binding => panel.actionRequested(binding)
+                            }
                         }
                     }
                 }

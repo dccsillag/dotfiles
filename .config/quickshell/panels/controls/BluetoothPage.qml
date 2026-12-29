@@ -10,14 +10,17 @@ Item {
     id: page
     required property BluetoothInfo info
     required property bool showCursor
-    signal interacted()
 
     // A lost selection must not turn the next Enter into a radio toggle.
     property bool radioSelected: true
     property BluetoothDevice selected: null
     property bool pendingG: false
     readonly property int index: info.devices.indexOf(selected)
-    onShowCursorChanged: pendingG = false
+    property bool waitingForRows: false
+    onShowCursorChanged: {
+        pendingG = false
+        if (showCursor) select(0)
+    }
     onIndexChanged: if (index >= 0) Qt.callLater(reveal)
 
     function reveal() {
@@ -25,13 +28,17 @@ Item {
     }
     function select(i) {
         const position = Math.min(i, info.devices.length - 1)
+        waitingForRows = !info.devices.length
         radioSelected = position < 0
         selected = radioSelected ? null : info.devices[position]
         if (radioSelected) list.positionViewAtBeginning()
         else reveal()
     }
     function activate() {
-        if (radioSelected) info.toggleRadio()
+        if (radioSelected) {
+            waitingForRows = !info.powered
+            info.toggleRadio()
+        }
         else if (index >= 0) info.toggle(selected)
     }
     function handleKey(event) {
@@ -49,17 +56,16 @@ Item {
         return true
     }
 
-    RadioRow {
+    ControlHeader {
         id: radio
-        width: parent.width
+        hasSwitch: true
         title: "Bluetooth"
         summary: page.info.adapter ? page.info.adapter.adapterId + " · " + page.info.summary : page.info.summary
         selected: page.showCursor && page.radioSelected
         canSwitch: page.info.canSwitch
         powered: page.info.powered
-        onToggled: { page.interacted(); page.select(-1); page.activate() }
+        onToggled: { page.select(-1); page.activate() }
     }
-    Rectangle { y: radio.height + 20; width: parent.width; height: 1; color: Theme.separator }
     PanelText {
         x: 16; y: list.y + 14; width: parent.width - 32
         visible: !list.count
@@ -73,13 +79,16 @@ Item {
     }
     ListView {
         id: list
-        y: radio.height + 36; width: parent.width
+        y: radio.height; width: parent.width
         height: Math.max(0, parent.height - y - (errorText.visible ? 42 : 0))
         model: page.info.devices
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
-        onModelChanged: Qt.callLater(page.reveal)
+        onModelChanged: {
+            if (page.showCursor && page.waitingForRows && page.info.devices.length) page.select(0)
+            Qt.callLater(page.reveal)
+        }
         onMovementEnded: {
             const row = itemAtIndex(page.index)
             if (!row || row.y + row.height <= contentY || row.y + row.header >= contentY + height)
@@ -145,7 +154,7 @@ Item {
                 HoverHandler { id: hover; enabled: entry.available; cursorShape: Qt.PointingHandCursor }
                 TapHandler {
                     enabled: entry.available
-                    onTapped: { page.interacted(); page.select(entry.index); page.activate() }
+                    onTapped: { page.select(entry.index); page.activate() }
                 }
             }
         }

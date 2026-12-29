@@ -9,6 +9,8 @@ Popup {
     property InteractiveSection trigger: null
     property InteractiveSection pending: null
     readonly property alias panelItem: body.item
+    property rect sidebarTab: Qt.rect(0, 0, 0, 0)
+    onSidebarTabChanged: surface.requestPaint()
     property real progress: 0
     property int closeDuration: Motion.panelClose
     readonly property real expansion: 1 - Math.pow(1 - progress, 3)
@@ -126,17 +128,48 @@ Popup {
                 const l = popup.inset, r = l + popup.panelWidth
                 const join = Math.min(depth / 2, Theme.joinRadius * popup.expansion)
                 const foot = Math.min(depth / 2, Theme.panelRadius)
-                ctx.beginPath()
-                ctx.moveTo(l - (popup.left ? 0 : join), 0)
-                if (!popup.left) ctx.arcTo(l, 0, l, depth, join)
-                ctx.arcTo(l, depth, r, depth, foot)
-                ctx.arcTo(r, depth, r, 0, foot)
-                if (!popup.right) ctx.arcTo(r, 0, r + join, 0, join)
-                ctx.lineTo(r + (popup.right ? 0 : join), 0)
-                ctx.closePath()
+                function outline() {
+                    ctx.beginPath()
+                    ctx.moveTo(l - (popup.left ? 0 : join), 0)
+                    if (!popup.left) ctx.arcTo(l, 0, l, depth, join)
+                    ctx.arcTo(l, depth, r, depth, foot)
+                    ctx.arcTo(r, depth, r, 0, foot)
+                    if (!popup.right) ctx.arcTo(r, 0, r + join, 0, join)
+                    ctx.lineTo(r + (popup.right ? 0 : join), 0)
+                    ctx.closePath()
+                }
+                outline()
                 ctx.fillStyle = Theme.background
                 ctx.fill()
                 popup.trigger?.illuminate(ctx, popup.x, popup.y)
+                const tab = popup.sidebarTab
+                if (tab.width > 0 && tab.height > 1) {
+                    ctx.save()
+                    ctx.clip()
+                    const x = l + tab.x + 0.5, edge = x + Math.round(tab.width)
+                    const top = Math.round(tab.y) + 0.5
+                    const bottom = top + Math.round(tab.height) - 1
+                    const radius = Math.min(Theme.radius, top, (bottom - top) / 2)
+                    // Close outside the clip so only the edge-to-edge divider is stroked.
+                    ctx.beginPath()
+                    ctx.moveTo(edge, -1)
+                    ctx.arcTo(edge, top, x, top, radius)
+                    ctx.arcTo(x, top, x, bottom, radius)
+                    ctx.arcTo(x, bottom, edge, bottom, radius)
+                    ctx.arcTo(edge, bottom, edge, height, radius)
+                    ctx.lineTo(edge, height + 1)
+                    ctx.lineTo(-1, height + 1)
+                    ctx.lineTo(-1, -1)
+                    ctx.closePath()
+                    // Preserve the shell's existing illumination under the tint.
+                    ctx.fillStyle = Qt.alpha("black", 0.08)
+                    ctx.fill()
+                    ctx.strokeStyle = Theme.separator
+                    ctx.lineWidth = 1
+                    ctx.stroke()
+                    ctx.restore()
+                    outline() // Outside-click detection uses the popup path.
+                }
             }
         }
         // Qt considers the transparent shadow gutter part of the window.

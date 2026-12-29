@@ -15,12 +15,14 @@ Item {
     readonly property bool busy: operation.running || creating
     readonly property bool loadingProfiles: saved.running
     property bool creating: false
+    property bool disconnecting: false
     property string retrySsid: ""
     signal created()
     signal passwordNeeded(string ssid)
     property string pending: ""
     property string failure: ""
     readonly property string summary: {
+        if (disconnecting) return "Disconnecting from " + pending + "…"
         if (busy) return pending ? "Connecting to " + pending + "…" : powered ? "Turning off…" : "Turning on…"
         if (snapshot.error) return snapshot.error
         if (!powered) return "Off"
@@ -60,6 +62,15 @@ Item {
         pending = ""
         failure = ""
         operation.command = ["nmcli", "radio", "wifi", powered ? "off" : "on"]
+        operation.running = true
+    }
+    function leave(ssid) {
+        if (busy || !powered || !networks.some(n => n.active && n.ssid === ssid)) return
+        failure = ""
+        pending = ssid
+        disconnecting = true
+        // Disconnect just this interface. Leave Wi-Fi powered and profiles intact.
+        operation.command = ["nmcli", "--wait", "15", "device", "disconnect", snapshot.iface]
         operation.running = true
     }
     function join(ssid) {
@@ -111,6 +122,11 @@ Item {
             info.creating = false
             info.pending = ""
             status.running = true
+            if (info.disconnecting) {
+                info.disconnecting = false
+                if (code) info.failure = "Could not disconnect from " + ssid + "."
+                return
+            }
             if (submitted && info.needProfiles) saved.running = true
             if (!code || code === 21) {
                 if (info.retrySsid === ssid) info.retrySsid = ""

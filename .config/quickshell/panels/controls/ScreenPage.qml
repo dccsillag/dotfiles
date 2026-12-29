@@ -9,25 +9,26 @@ Item {
     id: page
     required property ScreenInfo info
     required property bool showCursor
-    signal interacted()
 
     function handleKey(event) {
         const key = event.key
-        if (key === Qt.Key_Up || event.text === "k") list.decrementCurrentIndex()
-        else if (key === Qt.Key_Down || event.text === "j") list.incrementCurrentIndex()
-        else if (!info.device) return false
+        if (!info.device) return false
         else if (key === Qt.Key_Left || event.text === "h") info.setBrightness(info.brightness - 5)
         else if (key === Qt.Key_Right || event.text === "l") info.setBrightness(info.brightness + 5)
         else return false
         return true
     }
 
-    PanelText { text: "Connected displays"; font.pixelSize: 18; font.bold: true; height: 44 }
+    ControlHeader {
+        id: screenHeader
+        title: "Screen"
+        summary: page.info.displays.length === 1 ? "1 connected display" : page.info.displays.length + " connected displays"
+    }
     ListView {
         id: list
-        y: 56
+        y: screenHeader.height
         width: parent.width
-        height: Math.min(contentHeight, page.height - y - footer.height - 24)
+        height: Math.max(0, Math.min(contentHeight, page.height - y - footer.height - 24))
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         model: page.info.displays
@@ -89,10 +90,7 @@ Item {
                 from: 1
                 value: page.info.brightness
                 selected: page.showCursor
-                onMoved: {
-                    page.interacted()
-                    page.info.setBrightness(value)
-                }
+                onMoved: page.info.setBrightness(value)
             }
         }
         PanelText {
