@@ -16,7 +16,10 @@ PanelWindow {
 
     NotificationStack {
         anchor.window: barWindow
-        obscured: details.visible
+        // History replaces the toasts. Let them fade where they are.
+        panelBounds: details.visible && details.trigger !== notificationTarget
+            ? Qt.rect(strip.x + details.x, strip.y + details.y, details.width, details.height)
+            : Qt.rect(0, 0, 0, 0)
     }
 
     // Cache the resting bar and its blur independently of the animated light.
@@ -155,6 +158,7 @@ PanelWindow {
         DetailPanel {
             id: details
             parent: strip
+            enterDelay: trigger === notificationTarget && Notifications.toasts.length > 0 ? Motion.historyToastFade : 0
             sidebarTab: trigger === workspaceTarget && panelItem ? panelItem.sidebarTab : Qt.rect(0, 0, 0, 0)
             y: strip.height + Theme.padding
             // The menu is unloaded on close. Retain only its binding until Qt
@@ -193,6 +197,7 @@ PanelWindow {
                     if (event.modifiers !== mod) return
                     switch (event.key) {
                     case Qt.Key_S: details.toggleSection(systemTarget); break
+                    case Qt.Key_N: details.toggleSection(notificationTarget); break
                     case Qt.Key_W: details.toggleSection(workspaceTarget); break
                     case Qt.Key_Space: details.toggleSection(clockTarget); break
                     default: return

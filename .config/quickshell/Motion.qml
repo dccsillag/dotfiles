@@ -9,6 +9,7 @@ Singleton {
     readonly property int panelClose: 160
     readonly property int panelContentDelay: 40
     readonly property int panelContentFade: 160
+    readonly property int historyToastFade: 220
     readonly property int sensor: 450
     readonly property int battery: 250
     readonly property int reveal: 200

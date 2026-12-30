@@ -12,6 +12,7 @@ Popup {
     property rect sidebarTab: Qt.rect(0, 0, 0, 0)
     onSidebarTabChanged: surface.requestPaint()
     property real progress: 0
+    property int enterDelay: 0
     property int closeDuration: Motion.panelClose
     readonly property real expansion: 1 - Math.pow(1 - progress, 3)
     readonly property bool left: trigger?.alignment === Qt.AlignLeft
@@ -67,7 +68,10 @@ Popup {
     }
 
     enter: Transition {
-        NumberAnimation { target: popup; property: "progress"; from: 0; to: 1; duration: Motion.panelOpen }
+        SequentialAnimation {
+            PauseAnimation { duration: popup.enterDelay }
+            NumberAnimation { target: popup; property: "progress"; from: 0; to: 1; duration: Motion.panelOpen }
+        }
     }
     exit: Transition {
         NumberAnimation { target: popup; property: "progress"; to: 0; duration: popup.closeDuration }
