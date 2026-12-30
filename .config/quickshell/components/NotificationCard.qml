@@ -49,11 +49,7 @@ Rectangle {
         border.color: Qt.alpha(Theme.emphasis, card.toast ? 0.09 : 0.07)
     }
 
-    HoverHandler {
-        id: hover
-        onHoveredChanged: if (card.toast && card.entry) card.entry.hovered = hovered
-    }
-    Component.onDestruction: if (toast && entry) entry.hovered = false
+    HoverHandler { id: hover }
     MouseArea {
         id: surface
         anchors.fill: parent
@@ -111,13 +107,29 @@ Rectangle {
         Column {
             width: parent.width
             spacing: 4
-            NotificationText {
+            Row {
                 width: parent.width
-                value: card.notice?.summary ?? ""
-                color: Theme.text
-                font.pixelSize: Theme.body - 1
-                font.bold: true
-                maximumLineCount: card.toast ? 2 : 20
+                // Reserve the age's full width before wrapping or eliding the title.
+                NotificationText {
+                    id: title
+                    width: Math.min(implicitWidth, Math.max(0, parent.width - age.implicitWidth))
+                    value: card.notice?.summary ?? ""
+                    color: Theme.text
+                    font.pixelSize: Theme.body - 1
+                    font.bold: true
+                    maximumLineCount: card.toast ? 2 : 20
+                }
+                PanelText {
+                    id: age
+                    readonly property string label: card.toast ? card.entry?.age ?? "" : ""
+                    text: label ? (title.visible ? "  " : "") + "(" + label + ")" : ""
+                    visible: !!text
+                    anchors.baseline: title.visible ? title.baseline : undefined
+                    font.pixelSize: Theme.small - 1
+                    color: "#999999"
+                    opacity: visible ? 1 : 0
+                    Behavior on opacity { NumberAnimation { duration: Motion.panelContentFade } }
+                }
             }
             NotificationText {
                 width: parent.width

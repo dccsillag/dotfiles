@@ -15,10 +15,38 @@ Singleton {
     property var toasts: []
     readonly property var popups: toasts.filter(entry => entry.popup)
 
+    // The server re-emits tracked notifications without timestamps on reload.
+    // Only pass plain data between the old and new QML engines.
+    property var previous: ({})
     PersistentProperties {
         id: settings
         reloadableId: "notifications"
         property bool dnd: false
+        property string snapshot: "{}"
+        onLoaded: {
+            service.previous = JSON.parse(snapshot)
+            snapshot = Qt.binding(() => {
+                const saved = {}
+                for (const item of service.entries)
+                    saved[item.notice.id] = { receivedAt: item.receivedAt, popup: item.popup, unread: item.unread }
+                return JSON.stringify(saved)
+            })
+        }
+    }
+
+    // One clock for visible ages only. It never controls notification lifetimes.
+    SystemClock {
+        id: clock
+        enabled: service.toasts.length > 0
+        precision: SystemClock.Seconds
+    }
+
+    function ageLabel(elapsedMs) {
+        const minutes = Math.floor(elapsedMs / 60000)
+        if (minutes < 1) return ""
+        if (minutes < 60) return minutes + "m ago"
+        if (minutes < 1440) return Math.floor(minutes / 60) + "h ago"
+        return Math.floor(minutes / 1440) + "d ago"
     }
 
     onDndChanged: if (dnd) hidePopups()
@@ -51,38 +79,41 @@ Singleton {
         bodyMarkupSupported: true
         persistenceSupported: true
         onNotification: notice => {
-            if (notice.transient && (service.dnd || service.reading || notice.lastGeneration)) return
+            const saved = notice.lastGeneration ? service.previous[notice.id] ?? {} : null
+            if (notice.transient && (service.dnd || service.reading || (saved && !saved.popup))) return
             notice.tracked = true
             const entry = factory.createObject(service, { notice })
-            entry.present(notice.lastGeneration)
+            entry.present(saved)
         }
     }
 
-    // The service owns the lifetime, not the popup or history delegates. A
-    // default timeout hides the popup but leaves actions usable in history.
+    // Ignore client timeouts. Hiding a popup leaves its actions usable in
+    // history unless the sender explicitly requested a transient notification.
     Component {
         id: factory
         Scope {
             id: entry
             required property Notification notice
-            property string received
+            property double receivedAt: 0
+            readonly property string received: receivedAt ? Qt.formatTime(new Date(receivedAt), "HH:mm") : ""
+            // Keep the label in place through the dismissal animation.
+            readonly property string age: receivedAt && service.toasts.includes(entry)
+                ? service.ageLabel(clock.date.getTime() - receivedAt) : ""
             property bool popup: false
             property bool unread: false
-            property bool hovered: false
             property bool live: true
             readonly property bool critical: notice.urgency === NotificationUrgency.Critical
             readonly property var defaultAction: live
                 ? Array.from(notice.actions).find(action => action.identifier === "default") ?? null : null
 
-            function present(restored) {
+            function present(saved) {
                 if (!live) return
-                // The server doesn't supply the original time on reload.
-                received = restored ? "" : Qt.formatTime(new Date(), "HH:mm")
-                unread = !restored && !service.reading
+                receivedAt = saved ? saved.receivedAt ?? 0 : Date.now()
+                unread = !service.reading && (!saved || !!saved.unread)
                 // Replacements resize in place in whichever view is open. A
                 // fresh arrival can still reclaim a slot that's fading out.
                 const wasPopup = popup
-                popup = unread && !service.dnd
+                popup = unread && !service.dnd && (!saved || !!saved.popup)
                 if (!service.reading || !service.entries.includes(entry))
                     service.entries = [entry, ...service.entries.filter(other => other !== entry)]
                 if (popup && !wasPopup)
@@ -91,61 +122,35 @@ Singleton {
                 for (const excess of service.popups.slice(3)) excess.hide()
                 for (const excess of service.entries.slice(60)) excess.dismiss()
                 if (!popup && notice.transient) hide()
-                else resetTimeout()
             }
 
             function hide() {
                 popup = false
-                if (notice.transient && live) notice.expire()
-                else if (notice.expireTimeout < 0) timeout.stop()
+                if (notice.transient) dismiss()
             }
 
             function dismiss() {
                 if (live) notice.dismiss()
-                else service.remove(entry)
             }
 
-            // Quickshell passes through the freedesktop timeout in milliseconds.
-            // Zero means never expire; -1 leaves the policy to the server.
-            Timer {
-                id: timeout
-                interval: entry.notice.expireTimeout > 0 ? entry.notice.expireTimeout
-                    : entry.notice.urgency === NotificationUrgency.Low ? 3500 : 6000
-                onTriggered: {
-                    if (entry.notice.expireTimeout > 0) entry.notice.expire()
-                    else entry.hide()
-                }
-            }
-            function resetTimeout() {
-                timeout.stop()
-                if (!live || hovered) return
-                if (notice.expireTimeout > 0 || (popup && notice.expireTimeout < 0 && !critical))
-                    timeout.start()
-            }
-            onHoveredChanged: resetTimeout()
-
-            // Keep only the content of expired notifications, not their actions.
+            // Keep the card's content alive through its exit animation.
             RetainableLock { object: entry.notice; locked: true }
             Connections {
                 target: entry.notice
-                function onClosed(reason) {
-                    timeout.stop()
+                function onClosed() {
                     entry.live = false
                     entry.popup = false
-                    if (entry.notice.transient || reason !== NotificationCloseReason.Expired)
-                        service.remove(entry)
+                    service.remove(entry)
                 }
-                // Replaces-id mutates the original object. Coalesce the property
-                // changes from one update before restarting the timer.
+                // Coalesce a replacement's property changes into one new receipt.
                 function onSummaryChanged() { Qt.callLater(entry.refresh) }
                 function onBodyChanged() { Qt.callLater(entry.refresh) }
                 function onAppNameChanged() { Qt.callLater(entry.refresh) }
                 function onTransientChanged() { Qt.callLater(entry.refresh) }
                 function onUrgencyChanged() { Qt.callLater(entry.refresh) }
-                function onExpireTimeoutChanged() { Qt.callLater(entry.refresh) }
                 function onActionsChanged() { Qt.callLater(entry.refresh) }
             }
-            function refresh() { present(false) }
+            function refresh() { present(null) }
         }
     }
 }
