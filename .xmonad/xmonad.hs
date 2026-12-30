@@ -19,7 +19,7 @@ import Data.List (find)
 import qualified Data.Map.Strict as Map
 import Data.Maybe (catMaybes, fromMaybe, isJust)
 import Data.Monoid (All(..))
-import Control.Monad (guard, unless, when)
+import Control.Monad (guard)
 import Data.Aeson
 import Data.ByteString.Lazy.UTF8 (fromString)
 import System.Directory (doesFileExist)
@@ -118,9 +118,7 @@ placeNewFloat = do
                       (fi $ wa_width a + bw) (fi $ wa_height a + bw))
 
 myXMonadConfig = do
-  tempfileExists <- doesFileExist workspaceTempFile
-  unless tempfileExists $ writeFile workspaceTempFile "."
-  wkss <- lines <$> readFile workspaceTempFile
+  resuming <- doesFileExist . stateFileName =<< getDirectories
   return $
     toggleFullFloatEwmhFullscreen $ -- ewmhFullscreen $
       ewmh $
@@ -135,7 +133,7 @@ myXMonadConfig = do
                     normalBorderColor = uiNormalBgColor,
                     focusedBorderColor = uiPrimaryBgColor,
                     borderWidth = 0,
-                    workspaces = wkss,
+                    workspaces = if resuming then [] else ["."], -- XMonad enforces configured tags by renaming restored workspaces. `[]` means leave workspaces alone, and `["."]` means make sure that a `"."` workspace exists.
                     manageHook =
                         namedScratchpadManageHook myScratchpads -- Manage scratchpads
                         <+> placeNewFloat

@@ -14,7 +14,6 @@ import Data.Char (isSpace, isPrint)
 -- Simple global configs
 
 volumeChangeSound = "~/.xmonad/audio-volume-change.wav"
-workspaceTempFile = "/tmp/.xmonad_workspaces"
 
 uiFont :: String
 uiFont = "xft:FantasqueSansMono Nerd Font:size=18:antialias=true:autohint=True"
