@@ -7,7 +7,8 @@ Item {
     id: panel
     required property var quota
     required property real availableWidth
-    implicitWidth: Math.min(content.implicitWidth, availableWidth - 2 * Theme.panelPadding)
+    required property real availableHeight
+    implicitWidth: Math.ceil(content.implicitWidth * content.scale)
     implicitHeight: Math.ceil(content.implicitHeight * content.scale)
     Keys.forwardTo: [processes, graphs]
 
@@ -15,7 +16,8 @@ Item {
         id: content
         spacing: Theme.panelPadding
         transformOrigin: Item.TopLeft
-        scale: implicitWidth > 0 ? panel.implicitWidth / implicitWidth : 1
+        scale: Math.min(1, (panel.availableWidth - 2 * Theme.panelPadding) / implicitWidth,
+                        (panel.availableHeight - Theme.panelPadding / 2) / implicitHeight)
 
         SystemGraphs { id: graphs }
         Rectangle {

@@ -249,6 +249,7 @@ PanelWindow {
                 SystemPanel {
                     quota: aiUsage.quota
                     availableWidth: strip.width - details.gutter
+                    availableHeight: (barWindow.screen?.height ?? 768) - strip.y - details.y - details.gutter
                 }
             }
             // Both ends of the row already include icon padding.

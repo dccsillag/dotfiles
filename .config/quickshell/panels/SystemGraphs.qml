@@ -137,6 +137,14 @@ Column {
         value: panel.latest.cpu == null ? "—" : SystemStats.cpu + "%"
     }
     Resource {
+        readonly property var gpu: SystemStats.gpu
+        visible: SystemStats.hasGpu
+        label: "GPU"
+        metric: "gpu"
+        detail: gpu.load == null ? "" : panel.memory(gpu.usedMiB * 1024, gpu.totalMiB * 1024)
+        value: gpu.state === "asleep" ? "Asleep" : gpu.load == null ? "—" : gpu.load + "%"
+    }
+    Resource {
         label: "Memory"
         metric: "ram"
         detail: panel.dataNow.mem ? panel.memory(panel.dataNow.mem - panel.dataNow.available, panel.dataNow.mem) : ""
