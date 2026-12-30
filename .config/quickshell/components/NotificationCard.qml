@@ -67,7 +67,7 @@ Rectangle {
         width: parent.width - 2 * card.inset
         height: Math.max(0, card.height - y)
         clip: height < implicitHeight
-        spacing: 6
+        spacing: title.visible ? 2 : 6
 
         Item {
             width: parent.width
@@ -115,7 +115,7 @@ Rectangle {
                     width: Math.min(implicitWidth, Math.max(0, parent.width - age.implicitWidth))
                     value: card.notice?.summary ?? ""
                     color: Theme.text
-                    font.pixelSize: Theme.body - 1
+                    font.pixelSize: Theme.body + 1
                     font.bold: true
                     maximumLineCount: card.toast ? 2 : 20
                 }
@@ -135,7 +135,7 @@ Rectangle {
                 width: parent.width
                 value: card.notice?.body ?? ""
                 color: "#bbbbbb"
-                font.pixelSize: Theme.small
+                font.pixelSize: Theme.body
                 lineHeight: 1.18
                 maximumLineCount: card.toast ? 4 : 100
             }
@@ -143,7 +143,7 @@ Rectangle {
         Flow {
             id: actions
             width: parent.width
-            topPadding: 8
+            topPadding: 14 - content.spacing
             spacing: 8
             visible: card.buttons.length > 0
 

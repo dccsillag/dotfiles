@@ -16,7 +16,7 @@ PopupWindow {
     grabFocus: false
     color: "transparent"
     visible: !obscured && Notifications.toasts.length > 0
-    implicitWidth: Math.min(400, anchor.window.width - 2 * Theme.marginX) + 2 * gutter
+    implicitWidth: Math.min(450, anchor.window.width - 2 * Theme.marginX) + 2 * gutter
     implicitHeight: Math.min(view.contentHeight, anchor.window.screen.height - anchor.rect.y)
 
     Flickable {
