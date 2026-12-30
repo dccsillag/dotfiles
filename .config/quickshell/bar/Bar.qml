@@ -14,6 +14,11 @@ PanelWindow {
     exclusiveZone: 49 // XMonad adds its own gaps below the strut.
     color: "transparent"
 
+    NotificationStack {
+        anchor.window: barWindow
+        obscured: details.visible
+    }
+
     // Cache the resting bar and its blur independently of the animated light.
     Canvas {
         anchors.fill: parent
@@ -33,7 +38,7 @@ PanelWindow {
     Canvas {
         id: backdrop
         anchors.fill: parent
-        readonly property var sections: [systemTarget, clockTarget, workspaceTarget]
+        readonly property var sections: [systemTarget, notificationTarget, clockTarget, workspaceTarget]
         visible: sections.some(section => section.intensity > 0)
         onPaint: {
             const ctx = getContext("2d")
@@ -84,9 +89,11 @@ PanelWindow {
 
         Row {
             id: centerGroup
-            // Center only the clock and battery. Indicators sit outside on either side.
-            x: Math.max(leftGroup.width, Math.min(Math.round((parent.width - width) / 2),
-                        workspace.x - width))
+            // Align the datetime itself with the center panels. Only shift it
+            // when the indicators would run into an outer group.
+            x: Math.max(leftGroup.width + bell.width + 2 * spacing,
+                        Math.min(Math.round((parent.width - clock.width) / 2),
+                                 workspace.x - width - privacy.width - spacing))
             anchors.top: parent.top
             anchors.bottom: parent.bottom
             anchors.margins: 4
@@ -104,26 +111,35 @@ PanelWindow {
             Battery { id: battery; height: parent.height }
         }
 
-        RevealText {
-            id: dnd
+        Row {
+            id: bell
             anchors.right: centerGroup.left
             anchors.rightMargin: centerGroup.spacing
             y: centerGroup.y
             height: centerGroup.height
 
+            spacing: 6
+            layoutDirection: Qt.RightToLeft
             BarIcon {
+                // Use the wider bell's bounds for both states, including the baseline.
+                readonly property string mutedBell: ""
+                alignmentSample: mutedBell
+                width: Math.ceil(ink.width)
                 height: parent.height
-                text: ""
-                color: Theme.medium
+                text: Notifications.dnd ? mutedBell : ""
+                color: Notifications.dnd ? Theme.medium : Notifications.unread ? Theme.emphasis : Theme.secondary
             }
-            Poll {
-                interval: 1000
-                command: ["dunstctl", "is-paused"]
-                onSample: output => dnd.shown = output === "true"
+            BarText {
+                height: parent.height
+                visible: Notifications.unread > 0
+                text: Notifications.unread
+                color: Theme.text
+                font.pixelSize: Theme.small
             }
         }
 
         Privacy {
+            id: privacy
             gap: centerGroup.spacing
             anchors.left: centerGroup.right
             y: centerGroup.y
@@ -195,9 +211,23 @@ PanelWindow {
             function close(): void { details.dismiss() }
         }
 
+        IpcHandler {
+            target: "notifications"
+
+            function history(): void { details.toggleSection(notificationTarget) }
+            function toggleDnd(): void { Notifications.dnd = !Notifications.dnd }
+            function dismiss(): void { Notifications.popups[0]?.dismiss() }
+            function dismissAll(): void {
+                for (const entry of Notifications.popups) entry.dismiss()
+            }
+            function invokeDefault(): void { Notifications.popups[0]?.defaultAction?.invoke() }
+            function clear(): void { Notifications.clear() }
+        }
+
         component Section: InteractiveSection {
             id: section
             property bool wasActive: false
+            signal rightClicked()
             panelWidth: details.panelWidth
             anchors.verticalCenter: parent.verticalCenter
             height: centerGroup.height
@@ -205,7 +235,11 @@ PanelWindow {
             onLightChanged: backdrop.requestPaint()
             // Qt may dismiss a window popup on press, before the click is delivered.
             onPressed: wasActive = details.visible && details.trigger === section
-            onClicked: wasActive ? details.dismiss() : details.toggleSection(section)
+            onClicked: mouse => {
+                if (mouse.button === Qt.RightButton) section.rightClicked()
+                else if (wasActive) details.dismiss()
+                else details.toggleSection(section)
+            }
         }
 
         Section {
@@ -225,6 +259,22 @@ PanelWindow {
             anchors.rightMargin: -outset
         }
         Section {
+            id: notificationTarget
+            alignment: Qt.AlignHCenter
+            panel: Component {
+                NotificationPanel {
+                    availableWidth: strip.width - 2 * details.gutter
+                    availableHeight: (barWindow.screen?.height ?? 768) - strip.y - details.y - details.gutter
+                }
+            }
+            anchors.left: bell.left
+            anchors.right: bell.right
+            anchors.leftMargin: -centerGroup.spacing / 2
+            anchors.rightMargin: -centerGroup.spacing / 2
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            onRightClicked: Notifications.dnd = !Notifications.dnd
+        }
+        Section {
             id: clockTarget
             alignment: Qt.AlignHCenter
             panel: Component {
@@ -233,7 +283,7 @@ PanelWindow {
             anchors.left: centerGroup.left
             anchors.right: centerGroup.right
             // Stop halfway across the gaps to adjacent indicators.
-            anchors.leftMargin: dnd.visible ? -centerGroup.spacing / 2 : -Theme.groupPadding
+            anchors.leftMargin: -centerGroup.spacing / 2
             anchors.rightMargin: battery.visible ? -centerGroup.spacing / 2 : -Theme.groupPadding
         }
         Section {

@@ -67,8 +67,8 @@ inMenu page group icon label action = action { menuEntry = Just $ MenuEntry page
 myKeyGroups :: [(String, [(String, NamedAction)])]
 myKeyGroups =
     [ ("Core",
-      [ ("M-S-/", inMenu System 1 "\xf02d6" "Show XMonad keybindings" $ addName "Show keybindings" showKeybindings),
-      ("M-r", inMenu System 1 "\xf35e" "Restart XMonad" $ addName "Restart XMonad" $ spawn "xmonad --restart"),
+      [ ("M-S-/", inMenu System 2 "\xf02d6" "Show XMonad keybindings" $ addName "Show keybindings" showKeybindings),
+      ("M-r", inMenu System 2 "\xf35e" "Restart XMonad" $ addName "Restart XMonad" $ spawn "xmonad --restart"),
       ("M-S-9", addName "Kill the compositor" $ spawn compositorKill),
       ("M-S-0", addName "Start the compositor" $ spawn compositorSpawn),
       ("M-S-8", addName "Restart quickshell" $ spawn "sh -c 'qs kill && qs'")
@@ -167,22 +167,25 @@ myKeyGroups =
       ("System",
       [ ("M-q M-S-b", inMenu System 0 "\xf0d90" "Blank the screen" $ addName "Blank the screen" $ spawn "sleep 0.5; xset dpms force off"),
       ("M-q M-l", inMenu System 0 "\xf023" "Lock" $ addName "Lock" $ spawn "dm-tool lock"),
-      ("M-q M-S-q", inMenu System 0 "\xf0343" "Log out" $ addName "Log out" $ io exitSuccess),
-      ("M-q M-S-s", inMenu System 0 "\xf0904" "Suspend" $ addName "Suspend" $ spawn "systemctl suspend"),
-      ("M-q M-S-h", inMenu System 0 "\xf0904" "Hibernate" $ addName "Hibernate" $ spawn "systemctl hibernate"),
-      ("M-q M-d", addName "Toggle 'do not disturb'" $ spawn "dunstctl set-paused toggle" >> spawnDoNotDisturbOSD),
+      ("M-q M-S-q", inMenu System 1 "\xf0343" "Log out" $ addName "Log out" $ io exitSuccess),
+      ("M-q M-S-s", inMenu System 1 "\xf0904" "Suspend" $ addName "Suspend" $ spawn "systemctl suspend"),
+      -- ("M-q M-S-h", inMenu System 1 "\xf0904" "Hibernate" $ addName "Hibernate" $ spawn "systemctl hibernate"),
+      ("M-q M-S-p M-S-o", inMenu System 1 "\xf011" "Shut down" $ addName "Shut down" $ spawn "shutdown -h 0"),
+      ("M-q M-S-p M-S-r", inMenu System 1 "\xead2" "Reboot" $ addName "Reboot" $ spawn "reboot"),
+      ("M-q M-d", addName "Toggle 'do not disturb'" $ spawn "qs ipc call notifications toggleDnd"),
       -- ("M-q M-w", addName "Manage Wi-Fi" $ spawn "rofi-network-manager"),
       ("M-q M-b", addName "Manage Bluetooth" $ spawn "rofi-bluetooth -i")
       ]),
       ("Notifications",
-      [ ("M-S-n M-S-c", addName "Close notification" $ spawn "dunstctl close"),
-      ("M-S-n M-c", addName "Close all notifications" $ spawn "dunstctl close-all"),
-      ("M-S-n M-S-r", addName "Redisplay the most recently closed notification" $ spawn "dunstctl history-pop")
+      [ ("M-S-n M-S-c", addName "Close notification" $ spawn "qs ipc call notifications dismiss"),
+      ("M-S-n M-c", addName "Close all notifications" $ spawn "qs ipc call notifications dismissAll"),
+      ("M-S-n M-S-a", addName "Do the default notification action" $ spawn "qs ipc call notifications invokeDefault")
       ]),
       ("Panels",
-      [ ("M-q M-s", addName "Toggle system panel (left of the statusbar)" $ panel "system"),
-      ("M-q M-w", addName "Toggle workspaces panel (right of the statusbar)" $ panel "workspaces"),
-      ("M-q M-<Space>", addName "Toggle clock panel (middle of the statusbar)" $ panel "clock")
+      [ ("M-q M-s", addName "Toggle system panel (left of the statusbar)" $ quickshell "panels system"),
+      ("M-q M-w", addName "Toggle workspaces panel (right of the statusbar)" $ quickshell "panels workspaces"),
+      ("M-q M-<Space>", addName "Toggle clock panel (middle of the statusbar)" $ quickshell "panels clock"),
+      ("M-q M-n", addName "Toggle notifications panel (middle of the statusbar)" $ quickshell "notifications history")
       ]),
       -- Mouse actions (disabled):
       -- ("Mouse Actions", [("M-C-S-m", addName "Open mouse actions gridselect" mouseActionsGridSelect)]),
@@ -378,5 +381,5 @@ atopNextWorkspace f = windows \ws -> case filter ((/= "NSP") . W.tag) $ W.hidden
   w:_ -> f w ws
   [] -> ws
 
-panel :: String -> X ()
-panel name = unGrab >> spawn ("qs ipc call panels " ++ name)
+quickshell :: String -> X ()
+quickshell name = unGrab >> spawn ("qs ipc call " ++ name)

@@ -715,7 +715,7 @@ in
     rofi-rbw
     rofi-network-manager
     rofi-bluetooth
-    dunst
+    # dunst
     playerctl
     (python3.withPackages (ps: with ps; [
       pynvim
