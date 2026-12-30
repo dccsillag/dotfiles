@@ -196,6 +196,7 @@ myKeyGroups =
       ( "M-<Down>", addName "Lower volume" $ spawn ("pamixer -d 2; paplay " ++ volumeChangeSound) >> spawnVolumeOSD),
       ( "M-*", addName "Toggle mute" $ spawn ("pamixer -t; paplay " ++ volumeChangeSound) >> spawnVolumeOSD),
       ("M-C-v", addName "Play test sound" $ spawnVolumeOSD >> spawn ("paplay " ++ volumeChangeSound)),
+      ("M-C-m", addName "Move cursor to the edge of the screen" $ banishScreen LowerLeft),
       ("M-/", addName "Play/pause player" $ spawn "playerctl play-pause" >> spawnPlayPauseOSD)
       ])
     ]
