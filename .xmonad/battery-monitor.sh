@@ -18,8 +18,7 @@ do
         then
             if ! [ -f "$LOWBATPATH$LOW_BATTERY" ]
             then
-                # notify-send -u critical 'Low battery!' "$battery%"
-                eww open low-battery --duration 4.5s
+                qs ipc call osd lowBattery
                 touch "$LOWBATPATH$LOW_BATTERY"
             fi
         else

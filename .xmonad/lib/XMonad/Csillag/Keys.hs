@@ -172,7 +172,7 @@ myKeyGroups =
       -- ("M-q M-S-h", inMenu System 1 "\xf0904" "Hibernate" $ addName "Hibernate" $ spawn "systemctl hibernate"),
       ("M-q M-S-p M-S-o", inMenu System 1 "\xf011" "Shut down" $ addName "Shut down" $ spawn "shutdown -h 0"),
       ("M-q M-S-p M-S-r", inMenu System 1 "\xead2" "Reboot" $ addName "Reboot" $ spawn "reboot"),
-      ("M-q M-d", addName "Toggle 'do not disturb'" $ spawn "qs ipc call notifications toggleDnd"),
+      ("M-q M-d", addName "Toggle 'do not disturb'" $ spawn "qs ipc call notifications toggleDnd && qs ipc call osd doNotDisturb"),
       -- ("M-q M-w", addName "Manage Wi-Fi" $ spawn "rofi-network-manager"),
       ("M-q M-b", addName "Manage Bluetooth" $ spawn "rofi-bluetooth -i")
       ]),
@@ -190,14 +190,14 @@ myKeyGroups =
       -- Mouse actions (disabled):
       -- ("Mouse Actions", [("M-C-S-m", addName "Open mouse actions gridselect" mouseActionsGridSelect)]),
       ("Media & Brightness",
-      [ ( "M-<Right>", addName "Raise brightness" $ spawn "brightnessctl set +5%" >> spawnBrightnessOSD),
-      ( "M-<Left>", addName "Lower brightness" $ spawn "brightnessctl set 5%-" >> spawnBrightnessOSD),
-      ( "M-<Up>", addName "Raise volume" $ spawn ("pamixer -i 2; paplay " ++ volumeChangeSound) >> spawnVolumeOSD),
-      ( "M-<Down>", addName "Lower volume" $ spawn ("pamixer -d 2; paplay " ++ volumeChangeSound) >> spawnVolumeOSD),
-      ( "M-*", addName "Toggle mute" $ spawn ("pamixer -t; paplay " ++ volumeChangeSound) >> spawnVolumeOSD),
-      ("M-C-v", addName "Play test sound" $ spawnVolumeOSD >> spawn ("paplay " ++ volumeChangeSound)),
+      [ ( "M-<Right>", addName "Raise brightness" $ spawn "brightnessctl set +5% && qs ipc call osd brightness"),
+      ( "M-<Left>", addName "Lower brightness" $ spawn "brightnessctl set 5%- && qs ipc call osd brightness"),
+      ( "M-<Up>", addName "Raise volume" $ spawn $ "pamixer -i 2 && qs ipc call osd volume && paplay " ++ volumeChangeSound),
+      ( "M-<Down>", addName "Lower volume" $ spawn $ "pamixer -d 2 && qs ipc call osd volume && paplay " ++ volumeChangeSound),
+      ( "M-*", addName "Toggle mute" $ spawn $ "pamixer -t && qs ipc call osd volume && paplay " ++ volumeChangeSound),
+      ("M-C-v", addName "Play test sound" $ spawn $ "qs ipc call osd volume && paplay " ++ volumeChangeSound),
       ("M-C-m", addName "Move cursor to the edge of the screen" $ banishScreen LowerLeft),
-      ("M-/", addName "Play/pause player" $ spawn "playerctl play-pause" >> spawnPlayPauseOSD)
+      ("M-/", addName "Play/pause player" $ spawn "playerctl play-pause && qs ipc call osd playPause")
       ])
     ]
 
@@ -318,18 +318,6 @@ promptWorkspaces prompt maybe_message = withWindowSet \ws -> do
 
 notify :: String -> X ()
 notify msg = spawn $ "dunstify -a xmonad XMonad '" ++ msg ++ "'"
-
-spawnVolumeOSD :: X ()
-spawnVolumeOSD = spawn "eww open volume --duration 1s"
-
-spawnBrightnessOSD :: X ()
-spawnBrightnessOSD = spawn "eww open brightness --duration 1s"
-
-spawnPlayPauseOSD :: X ()
-spawnPlayPauseOSD = spawn "eww open playpause --duration 1s"
-
-spawnDoNotDisturbOSD :: X ()
-spawnDoNotDisturbOSD = spawn "eww open donotdisturb --duration 1s"
 
 getNumber :: String -> Double
 getNumber = read . takeWhile isDigit

@@ -12,6 +12,10 @@ Singleton {
     readonly property int historyToastFade: 220
     readonly property int sensor: 450
     readonly property int battery: 250
+    readonly property int osdOpen: 80
+    readonly property int osdClose: 160
+    readonly property int osdLevel: 90
+    readonly property int osdPulse: 1000
     readonly property int reveal: 200
     readonly property int workspace: 180
     readonly property int workspaceTravel: 18
