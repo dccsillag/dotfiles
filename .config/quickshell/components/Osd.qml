@@ -107,7 +107,7 @@ PanelWindow {
             return percent <= 10 ? "󰕿" : percent <= 65 ? "󰖀" : "󰕾"
         case "brightness": return level <= 0.15 ? "󰃞" : level < 0.85 ? "󰃟" : "󰃠"
         case "playback": return playback === "Playing" ? "󰐊" : playback === "Paused" ? "󰏤" : "󰓛"
-        case "dnd": return Notifications.dnd ? "" : ""
+        case "dnd": return Notifications.dnd ? "󰂛" : "󰂚"
         case "battery": return "󰂃"
         default: return ""
         }
