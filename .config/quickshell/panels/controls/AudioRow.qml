@@ -120,7 +120,7 @@ Rectangle {
     }
     ControlSlider {
         id: slider
-        x: Theme.controlIconWidth; width: level.x - x - 8
+        x: Theme.controlIconWidth - leftPadding; width: level.x - x - 8
         y: parent.height - height - (row.device ? 9 : 7)
         enabled: !!row.audio
         selected: row.selected

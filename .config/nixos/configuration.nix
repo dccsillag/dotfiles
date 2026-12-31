@@ -708,6 +708,7 @@ in
     stack
     eww # my-eww
     quickshell
+    redshift
     dzen2
     polybar
     rofi
@@ -959,21 +960,21 @@ in
     };
   };
 
-  services.redshift = {
-    enable = true;
-    temperature.day = 6500;
-    temperature.night = 4500;  # default is 4500
-  };
-  location.provider = "geoclue2";
-  services.geoclue2 = {
-    enable = true;
-    # geoProviderUrl = "https://api.beacondb.net/v1/geolocate";
-    geoProviderUrl = "https://www.googleapis.com/geolocation/v1/geolocate?key=YOUR_API_KEY_HERE";
-  };
-  services.xserver.displayManager.sessionCommands = ''
-    # Start the Geoclue authorization agent for Redshift
-    systemctl --user start geoclue-agent.service &
-  '';
+  # services.redshift = {
+  #   enable = true;
+  #   temperature.day = 6500;
+  #   temperature.night = 4500;  # default is 4500
+  # };
+  # location.provider = "geoclue2";
+  # services.geoclue2 = {
+  #   enable = true;
+  #   # geoProviderUrl = "https://api.beacondb.net/v1/geolocate";
+  #   geoProviderUrl = "https://www.googleapis.com/geolocation/v1/geolocate?key=YOUR_API_KEY_HERE";
+  # };
+  # services.xserver.displayManager.sessionCommands = ''
+  #   # Start the Geoclue authorization agent for Redshift
+  #   systemctl --user start geoclue-agent.service &
+  # '';
 
   # Enable the keyring for Mailspring
   services.gnome.gnome-keyring.enable = true;

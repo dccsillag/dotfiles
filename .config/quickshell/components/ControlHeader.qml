@@ -32,27 +32,14 @@ Item {
         }
         PanelText { width: parent.width; text: header.summary; color: Theme.secondary; font.pixelSize: Theme.small }
     }
-    Rectangle {
+    ControlSwitch {
         visible: header.hasSwitch
         anchors.right: parent.right; anchors.rightMargin: 12
-        y: 17; width: 56; height: 36; radius: 18
-        color: "transparent"
-        border.width: 2
-        border.color: header.selected && header.canSwitch ? Theme.accent : hover.hovered ? Theme.secondary : "transparent"
-        Rectangle {
-            anchors.centerIn: parent
-            width: 44; height: 24; radius: 12
-            opacity: header.canSwitch ? 1 : 0.45
-            color: header.powered ? Theme.accent : Theme.separator
-            Rectangle {
-                x: header.powered ? 23 : 3; y: 3
-                width: 18; height: 18; radius: 9
-                color: header.powered ? Theme.accentText : Theme.text
-                Behavior on x { NumberAnimation { duration: Motion.hover } }
-            }
-        }
-        HoverHandler { id: hover; enabled: header.canSwitch; cursorShape: Qt.PointingHandCursor }
-        TapHandler { enabled: header.canSwitch; onTapped: header.toggled() }
+        y: 17
+        powered: header.powered
+        selected: header.selected
+        enabled: header.canSwitch
+        onToggled: header.toggled()
     }
     Rectangle { y: 79; width: parent.width; height: 1; color: Theme.separator }
 }
