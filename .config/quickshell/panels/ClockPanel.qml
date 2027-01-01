@@ -9,9 +9,9 @@ Item {
     id: panel
     required property real availableWidth
     readonly property var locations: [
-        { name: "Brazil", zone: "America/Sao_Paulo" },
-        { name: "New York", zone: "America/New_York" },
         { name: "Los Angeles", zone: "America/Los_Angeles" },
+        { name: "New York", zone: "America/New_York" },
+        { name: "Brazil", zone: "America/Sao_Paulo" },
         { name: "France", zone: "Europe/Paris" },
         { name: "China", zone: "Asia/Shanghai" },
         { name: "AoE*", zone: "Etc/GMT+12" } // Anywhere on Earth: UTC−12
