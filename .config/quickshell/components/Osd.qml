@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Pipewire
+import "../services/Audio.js" as AudioGraph
 import qs
 import qs.services
 
@@ -39,7 +40,11 @@ PanelWindow {
         kind = next
         dismiss.interval = warning ? 4500 : 1000
         dismiss.restart()
-        if (sampled) {
+        if (kind === "volume") {
+            // A restored default may differ from Pipewire.defaultAudioSink.
+            if (outputQuery.running) outputQuery.pending = true
+            else outputQuery.running = true
+        } else if (sampled) {
             sample()
             // XMonad may have spawned the change and the OSD concurrently.
             refresh.restart()
@@ -55,8 +60,29 @@ PanelWindow {
         onTriggered: if (dismiss.running) osd.sample()
     }
 
-    // Track only the default sink, not the control panel's entire audio graph.
-    readonly property PwNode sink: Pipewire.defaultAudioSink
+    // Resolve the server's effective default on each volume request. Keep the
+    // selected node live so level and mute changes don't need another query.
+    property var server: ({})
+    readonly property var outputs: Pipewire.nodes.values.filter(n => n?.audio && n.isSink && !n.isStream)
+    readonly property PwNode sink: AudioGraph.defaultNode(server, outputs, false, Pipewire.defaultAudioSink)
+    Process {
+        id: outputQuery
+        property bool pending: false
+        command: ["bash", Quickshell.shellPath("services/audio.sh"), "--output-only"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (osd.kind !== "volume" || !dismiss.running) return
+                osd.server = AudioGraph.snapshot(text)
+                osd.ready = true
+            }
+        }
+        onExited: {
+            if (!pending) return
+            pending = false
+            if (osd.kind === "volume" && dismiss.running) running = true
+        }
+    }
+
     PwObjectTracker { objects: osd.sink ? [osd.sink] : [] }
     readonly property var audio: sink?.audio
     property real sampledLevel: -1
