@@ -87,6 +87,16 @@ PanelWindow {
     readonly property var audio: sink?.audio
     property real sampledLevel: -1
     property string playback: ""
+    property real mediaPosition: 0
+    property real mediaLength: 0
+
+    function formatTime(microseconds) {
+        const seconds = Math.floor(microseconds / 1000000)
+        const hours = Math.floor(seconds / 3600)
+        const minutes = Math.floor(seconds / 60) % 60
+        const prefix = hours > 0 ? hours + ":" + String(minutes).padStart(2, "0") : String(minutes)
+        return prefix + ":" + String(seconds % 60).padStart(2, "0")
+    }
 
     function sample() {
         // Coalesce key repeats while a previous command is still in flight.
@@ -116,7 +126,10 @@ PanelWindow {
                     const position = parseFloat(fields[1])
                     const length = parseFloat(fields[2])
                     osd.playback = fields[0]
-                    osd.sampledLevel = length > 0 && position >= 0 ? position / length : -1
+                    const valid = isFinite(length) && length > 0 && isFinite(position) && position >= 0
+                    osd.mediaLength = valid ? length : 0
+                    osd.mediaPosition = valid ? Math.min(position, length) : 0
+                    osd.sampledLevel = valid ? osd.mediaPosition / length : -1
                 }
                 osd.ready = true
             }
@@ -204,7 +217,8 @@ PanelWindow {
         Rectangle {
             id: track
             visible: osd.level >= 0
-            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 24; bottomMargin: 34 }
+            readonly property bool timeline: osd.kind === "playback"
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 24; bottomMargin: 40 }
             height: 8
             radius: height / 2
             color: Theme.separator
@@ -216,6 +230,23 @@ PanelWindow {
                 Behavior on width {
                     enabled: osd.ready && dismiss.running && card.opacity > 0
                     NumberAnimation { duration: Motion.osdLevel; easing.type: Easing.OutCubic }
+                }
+            }
+            Row {
+                visible: track.timeline
+                anchors { horizontalCenter: parent.horizontalCenter; top: parent.bottom; topMargin: 8 }
+                spacing: 4
+                Text {
+                    font.family: Theme.family
+                    font.pixelSize: Theme.small
+                    color: Theme.text
+                    text: osd.formatTime(osd.mediaPosition)
+                }
+                Text {
+                    font.family: Theme.family
+                    font.pixelSize: Theme.small
+                    color: Theme.secondary
+                    text: "/ " + osd.formatTime(osd.mediaLength)
                 }
             }
         }
